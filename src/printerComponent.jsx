@@ -13,6 +13,7 @@ import { Print_Service } from "./printService";
 import { selectBarcodeProduct } from "./store/slice/productSlice";
 import { selectGlobalStatus } from "./store/slice/testResultSlice";
 import { fetchQrThermoLabel } from "./utils/qrThermoLabel";
+import { getRevisionLabel } from "./utils/revisionLabel";
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -192,13 +193,8 @@ export default function PrinterComponent({ barcodeProduct }) {
     console.log("HDR handlePrintQRThermo1");
     let part_number = barcodeProduct.slice(0, 9);
     //const barcodeProduct_pp = useSelector(barcodeProduct);
-    // Revision Label en funcion del part number
-    let revision_label = "";
-    if (part_number === "515380130") {
-      revision_label = "A";
-    } else if (part_number === "515380100") {
-      revision_label = "E";
-    }
+    // Revision Label en funcion del part number (o manual desde Configuración)
+    let revision_label = getRevisionLabel(part_number);
     console.log("revision_label", revision_label);
     console.log({ barcodeProduct });
     let v_serialNo = barcodeProduct.slice(9);

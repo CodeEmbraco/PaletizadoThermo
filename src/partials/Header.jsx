@@ -6,7 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-hot-toast";
 
-import { Add, Barcode, BoxSearch, Grid2, Grid8, Note, Notepad2 } from "iconsax-react";
+import { Add, Barcode, BoxSearch, Grid2, Grid8, Note, Notepad2, Setting2 } from "iconsax-react";
 
 import { selectOpenOrdersList, selectLoading, getOpenOrdersList } from "../store/slice/ordersSlice";
 import {
@@ -15,6 +15,7 @@ import {
   deactivateMonthEndLock,
 } from "../utils/monthEndLock";
 import ModalBlank from "../components/ModalBlank";
+import RevisionLabelConfigModal from "../components/RevisionLabelConfigModal";
 
 // Contraseña de administrador requerida para reactivar la consulta a SAP
 // tras un cierre de mes (misma que el candado de Reprocesar en Logs).
@@ -47,6 +48,7 @@ function Header({
   // click en "Órdenes" no necesita volver a consultarlo, solo abrir el modal.
   const [skipNextOrdersFetch, setSkipNextOrdersFetch] = useState(false);
   const wasOrdersLoadingRef = useRef(false);
+  const [configModalOpen, setConfigModalOpen] = useState(false);
 
   useEffect(() => {
     if (awaitingReactivation && !ordersLoading) {
@@ -202,6 +204,17 @@ function Header({
                   Logs
           
                 </Link>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfigModalOpen(true);
+                  }}
+                  className="flex items-center bg-black hover:text-hoverTextSidebar transition duration-500 easy-in-out text-white font-semibold lg:mr-7"
+                >
+                  <Setting2 className="bg-black mr-2" color="#ffff" size={24} />
+                  Configuración
+                </button>
               </div>
               <div className="bg-black my-auto">
                 <UserMenu align="right" />
@@ -210,6 +223,11 @@ function Header({
           </div>
         </nav>
       </div>
+
+      <RevisionLabelConfigModal
+        modalOpen={configModalOpen}
+        setModalOpen={setConfigModalOpen}
+      />
 
       {/* Password Modal (bloqueo previo a reactivar la consulta a SAP) */}
       <ModalBlank
