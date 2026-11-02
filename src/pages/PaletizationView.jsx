@@ -62,6 +62,7 @@ import {
 } from "../store/slice/testResultSlice";
 
 import ModalBlank from "../components/ModalBlank";
+import { selectPaletizationReportOpen } from "../store/slice/reportsSlice";
 import TestServiceSemaphore from "../components/TestServiceSemaphore";
 import CompressorMismatchModal from "../components/CompressorMismatchModal";
 import PalletProductMismatchModal from "../components/PalletProductMismatchModal";
@@ -672,8 +673,15 @@ function PaletizationView() {
     }
   };
 
+  const reportModalOpen = useSelector(selectPaletizationReportOpen);
+
   useScanDetection({
-    onComplete: (code) => handleScan(code),
+    // Con el modal del reporte abierto, un serial escaneado en sus filtros
+    // no debe disparar el flujo de montaje.
+    onComplete: (code) => {
+      if (reportModalOpen) return;
+      handleScan(code);
+    },
   });
 
   const [currentStepIndex, setCurrentStepIndex] = useState(0);

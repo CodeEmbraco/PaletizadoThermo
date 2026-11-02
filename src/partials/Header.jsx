@@ -6,7 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-hot-toast";
 
-import { Add, Barcode, BoxSearch, Grid2, Grid8, Note, Notepad2, Setting2 } from "iconsax-react";
+import { Add, ArrowDown2, Barcode, BoxSearch, DocumentDownload, Grid2, Grid8, Note, Notepad2, Setting2 } from "iconsax-react";
 
 import { selectOpenOrdersList, selectLoading, getOpenOrdersList } from "../store/slice/ordersSlice";
 import {
@@ -16,6 +16,11 @@ import {
 } from "../utils/monthEndLock";
 import ModalBlank from "../components/ModalBlank";
 import RevisionLabelConfigModal from "../components/RevisionLabelConfigModal";
+import PaletizationReportModal from "../components/PaletizationReportModal";
+import {
+  selectPaletizationReportOpen,
+  setPaletizationReportOpen,
+} from "../store/slice/reportsSlice";
 
 // Contraseña de administrador requerida para reactivar la consulta a SAP
 // tras un cierre de mes (misma que el candado de Reprocesar en Logs).
@@ -49,6 +54,21 @@ function Header({
   const [skipNextOrdersFetch, setSkipNextOrdersFetch] = useState(false);
   const wasOrdersLoadingRef = useRef(false);
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [reportsMenuOpen, setReportsMenuOpen] = useState(false);
+  const reportsMenuRef = useRef(null);
+  const paletizationReportOpen = useSelector(selectPaletizationReportOpen);
+
+  // Cerrar el menú de Reportes al hacer click fuera
+  useEffect(() => {
+    if (!reportsMenuOpen) return;
+    const clickHandler = ({ target }) => {
+      if (reportsMenuRef.current && !reportsMenuRef.current.contains(target)) {
+        setReportsMenuOpen(false);
+      }
+    };
+    document.addEventListener("click", clickHandler);
+    return () => document.removeEventListener("click", clickHandler);
+  }, [reportsMenuOpen]);
 
   useEffect(() => {
     if (awaitingReactivation && !ordersLoading) {
@@ -202,8 +222,39 @@ function Header({
                   {" "}
                   <BoxSearch className="bg-black mr-2" color="#ffff" size={24} />
                   Logs
-          
+
                 </Link>
+                <div className="relative flex bg-black lg:mr-7" ref={reportsMenuRef}>
+                  <button
+                    type="button"
+                    aria-haspopup="true"
+                    aria-expanded={reportsMenuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setReportsMenuOpen(!reportsMenuOpen);
+                    }}
+                    className="flex items-center bg-black hover:text-hoverTextSidebar transition duration-500 easy-in-out text-white font-semibold"
+                  >
+                    <DocumentDownload className="bg-black mr-2" color="#ffff" size={24} />
+                    Reportes
+                    <ArrowDown2 className="bg-black ml-1" color="#ffff" size={14} />
+                  </button>
+                  {reportsMenuOpen && (
+                    <div className="absolute left-0 top-full mt-3 z-50 bg-white border border-slate-200 rounded shadow-lg py-1 min-w-max">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setReportsMenuOpen(false);
+                          dispatch(setPaletizationReportOpen(true));
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Descargar Reporte de Paletizado y Prueba Eléctrica
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -227,6 +278,11 @@ function Header({
       <RevisionLabelConfigModal
         modalOpen={configModalOpen}
         setModalOpen={setConfigModalOpen}
+      />
+
+      <PaletizationReportModal
+        modalOpen={paletizationReportOpen}
+        setModalOpen={(open) => dispatch(setPaletizationReportOpen(open))}
       />
 
       {/* Password Modal (bloqueo previo a reactivar la consulta a SAP) */}
