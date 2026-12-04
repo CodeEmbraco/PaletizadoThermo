@@ -1,6 +1,8 @@
+import { useState } from "react";
 import LogsTable from "../partials/logs/LogsTable";
 
 function LogsView(){
+    const [, setSelectedItems] = useState([]);
     const handleSelectedItems = (selectedItems) => {
         setSelectedItems([...selectedItems]);
       };

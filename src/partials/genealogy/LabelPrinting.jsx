@@ -23,15 +23,13 @@ const LabelPrinting = forwardRef((props, ref) => {
   }, []);
   
   const { qrValue, metadata } = props;
-  console.log(metadata);
+  const safeQrValue = typeof qrValue === "string" ? qrValue : "";
 
-  const numeroMaterial = qrValue.slice(0, 9);
-  const numeroSerie = qrValue.slice(9);
-  
   return (
     <div ref={ref}>
-      <div ref={ref} className="page">
+      <div className="page">
         <table className="container-table">
+          <tbody>
           <tr className="container-row">
             <td className="row1">
               <span><img src={Nidec} alt="Nidec" className="logoNidec" /></span>
@@ -88,8 +86,10 @@ const LabelPrinting = forwardRef((props, ref) => {
               </div>
             </td>
           </tr>
+          </tbody>
         </table>
         <table className="container-table">
+          <tbody>
           <tr className="container-row">
             <td className="row7">
               <div className="title" id="title-refri">
@@ -149,19 +149,21 @@ const LabelPrinting = forwardRef((props, ref) => {
               </div>
             </td>
           </tr>
+          </tbody>
         </table>
         <table className="container-table">
+          <tbody>
           <tr className="container-row">
             <td className="row9">
               <div className="container-serial-code">
                 <div className="bar-code">
                   {" "}
-                  <BarcodeGeneratorFunction value={qrValue} />
+                  <BarcodeGeneratorFunction value={safeQrValue} />
                 </div>
                 <div className="serial">
-                  <span> {qrValue.slice(0, 9)}</span>
+                  <span> {safeQrValue.slice(0, 9)}</span>
                   {/* Pendiente numeroSerie */}
-                  <span>{qrValue.slice(qrValue.length - 8)}</span>
+                  <span>{safeQrValue.slice(Math.max(0, safeQrValue.length - 8))}</span>
                 </div>
                 <span className="made-country">
                   ENSAMBLADO EN MÉXICO CON COMPONENTES EXTRANJEROS <br />
@@ -173,6 +175,7 @@ const LabelPrinting = forwardRef((props, ref) => {
               </div>
             </td>
           </tr>
+          </tbody>
         </table>
       </div>
     </div>
