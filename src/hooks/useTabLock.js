@@ -17,11 +17,29 @@ function safeSetItem(storage, key, value) {
   }
 }
 
+function safeRemoveItem(storage, key) {
+  try {
+    storage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function generateTabId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function resolveOrCreateTabId(tabIdKey) {
+  let tabId = safeGetItem(sessionStorage, tabIdKey);
+  if (!tabId) {
+    tabId = generateTabId();
+    safeSetItem(sessionStorage, tabIdKey, tabId);
+  }
+  return tabId;
 }
 
 export function useTabLock(scope) {
@@ -31,14 +49,22 @@ export function useTabLock(scope) {
 
   const tabIdRef = useRef(null);
   const channelRef = useRef(null);
-  const [status, setStatus] = useState("owner");
+
+  // Evaluar de forma síncrona en el primer render para evitar que PaletizationView
+  // se monte fugazmente cuando la pestaña debe iniciar bloqueada.
+  const [status, setStatus] = useState(() => {
+    const tabId = resolveOrCreateTabId(tabIdKey);
+    tabIdRef.current = tabId;
+    const currentOwner = safeGetItem(localStorage, ownerKey);
+    if (!currentOwner || currentOwner === tabId) {
+      safeSetItem(localStorage, ownerKey, tabId);
+      return "owner";
+    }
+    return "blocked";
+  });
 
   useEffect(() => {
-    let tabId = safeGetItem(sessionStorage, tabIdKey);
-    if (!tabId) {
-      tabId = generateTabId();
-      safeSetItem(sessionStorage, tabIdKey, tabId);
-    }
+    const tabId = tabIdRef.current || resolveOrCreateTabId(tabIdKey);
     tabIdRef.current = tabId;
 
     const currentOwner = safeGetItem(localStorage, ownerKey);
@@ -48,6 +74,23 @@ export function useTabLock(scope) {
     } else {
       setStatus("blocked");
     }
+
+    const releaseOwnership = () => {
+      if (safeGetItem(localStorage, ownerKey) === tabIdRef.current) {
+        safeRemoveItem(localStorage, ownerKey);
+      }
+    };
+
+    const handleStorage = (event) => {
+      if (event.key !== ownerKey) return;
+      if (event.newValue && event.newValue !== tabIdRef.current) {
+        setStatus("blocked");
+      }
+    };
+
+    window.addEventListener("pagehide", releaseOwnership);
+    window.addEventListener("beforeunload", releaseOwnership);
+    window.addEventListener("storage", handleStorage);
 
     if (typeof BroadcastChannel !== "undefined") {
       try {
@@ -70,6 +113,9 @@ export function useTabLock(scope) {
     }
 
     return () => {
+      window.removeEventListener("pagehide", releaseOwnership);
+      window.removeEventListener("beforeunload", releaseOwnership);
+      window.removeEventListener("storage", handleStorage);
       if (channelRef.current) {
         channelRef.current.close();
         channelRef.current = null;
@@ -78,7 +124,8 @@ export function useTabLock(scope) {
   }, [ownerKey, tabIdKey, channelName]);
 
   const forceTakeover = useCallback(() => {
-    const tabId = tabIdRef.current;
+    const tabId = tabIdRef.current || resolveOrCreateTabId(tabIdKey);
+    tabIdRef.current = tabId;
     if (!tabId) return;
     safeSetItem(localStorage, ownerKey, tabId);
     if (channelRef.current) {
@@ -89,7 +136,7 @@ export function useTabLock(scope) {
       }
     }
     setStatus("owner");
-  }, [ownerKey]);
+  }, [ownerKey, tabIdKey]);
 
   return { status, forceTakeover };
 }
