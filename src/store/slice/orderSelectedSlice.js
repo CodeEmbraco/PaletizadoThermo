@@ -1,7 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
-import axios from "axios";
 import { endpointsCodes } from "./endpointCodes";
 import { notifyError } from "../../partials/paletization/Toasts";
+import {
+  ordersApi,
+  qrThermoApi,
+  SAP_SERIES_API_BASE_URL,
+} from "../../config/api";
 
 const initialState = {
   orderSelected: {},
@@ -55,10 +59,8 @@ export const differentOrderSelected = (state) => state.orderSelected.differentOr
 export const selectQrGenealogy = (state) => state.orderSelected.qrGenealogy;
 
 export const getMetadataFromOrder = (idMaterial) => (dispatch) => {
-  axios
-    .get(
-      `http://10.13.225.20:8001/api/v1/material-metadata?id_material=${idMaterial}`,
-    )
+  ordersApi
+    .get(`/material-metadata?id_material=${idMaterial}`)
     .then((response) => {
       if (response.status === 200) {
         const desiredCaractIDs = [
@@ -99,7 +101,7 @@ export const getPalletSeriesFromSAP =
     console.log("Llamando series guardades con xmldata", xmlData);
     try {
       const response = await fetch(
-        `http://10.13.225.20:9003/api/v1/paletization/pallets/sap/get_pallet_series/`,
+        `${SAP_SERIES_API_BASE_URL}/paletization/pallets/sap/get_pallet_series/`,
         {
           method: "POST",
           headers: {
@@ -136,11 +138,8 @@ export const getQRThermo = (serialNo) => (dispatch) => {
   };
   console.log("HDR Estoy en getQRThermo");
   dispatch(setQrGenealogy([]));
-  axios
-    .post(
-      "http://em10vs0010.embraco.com:8002/api/v1/paletization/thermo/get_qr/",
-      data,
-    )
+  qrThermoApi
+    .post("/paletization/thermo/get_qr/", data)
     .then((response) => {
       if (response.status === 200) {
         console.log("QR Thermo obtenido con exito:", response.data);

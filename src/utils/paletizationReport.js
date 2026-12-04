@@ -1,7 +1,4 @@
-import axios from "axios";
-
-const REPORT_URL =
-  "http://10.13.225.20:8002/api/v1/paletization/thermo/report/";
+import { paletizationApi, WORKSTATION } from "../config/api";
 
 const REPORT_HEADERS = [
   "Palet",
@@ -20,14 +17,16 @@ const REPORT_HEADERS = [
 // Consulta el reporte de paletizado + prueba eléctrica (PLIS) en la API 8002.
 // Lanza un Error con el mensaje del backend si la respuesta no es 200.
 export async function fetchPaletizationReport(filters) {
-  const params = { workstation: "MXSG002" };
+  const params = { workstation: WORKSTATION };
   if (filters.dateFrom) params.date_from = filters.dateFrom;
   if (filters.dateTo) params.date_to = filters.dateTo;
   if (filters.pallet) params.pallet = filters.pallet.trim();
   if (filters.serial) params.serial = filters.serial.trim();
 
   try {
-    const response = await axios.get(REPORT_URL, { params });
+    const response = await paletizationApi.get("/paletization/thermo/report/", {
+      params,
+    });
     return response.data;
   } catch (error) {
     const msg =

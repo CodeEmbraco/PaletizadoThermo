@@ -1,5 +1,4 @@
 import { createSlice } from "@reduxjs/toolkit";
-import axios from "axios";
 import {
   notifyErrorInSAP,
   notifyGenealogyNotFound,
@@ -13,6 +12,7 @@ import {
 import { tailwindConfig } from "../../utils/Utils";
 import { endpointsCodes } from "./endpointCodes";
 import { addEventToPaletizationLog } from "./eventsLogSlice";
+import { paletizationApi, WORKSTATION } from "../../config/api";
 
 const initialState = {
   pallet: {},
@@ -136,8 +136,8 @@ export const selectLogs = (state) => state.pallets.logs;
 export default palletsSlice.reducer;
 
 export const joinComponents = (payload) => (dispatch) => {
-  axios
-    .post(`http://10.13.225.20:8002/api/v1/genealogy/component/`, payload)
+  paletizationApi
+    .post(`/genealogy/component/`, payload)
     .then((response) => {
       if (response.status === 201) {
         notifyProductsJoined(payload.condenser_unit_serial);
@@ -155,10 +155,8 @@ export const joinComponents = (payload) => (dispatch) => {
 };
 
 export const countComponentsJoinedInOrder = (order) => (dispatch) => {
-  axios
-    .get(
-      `http://10.13.225.20:8002/api/v1/genealogy/component/?order=${order}&mode=count`
-    )
+  paletizationApi
+    .get(`/genealogy/component/?order=${order}&mode=count`)
     .then((response) => {
       if (response.status === 200) {
         console.log(response.data.total);
@@ -179,10 +177,8 @@ export const countComponentsJoinedInOrder = (order) => (dispatch) => {
 };
 
 export const componentsInOrderList = (order) => (dispatch) => {
-  axios
-    .get(
-      `http://10.13.225.20:8002/api/v1/genealogy/component/?order=${order}&mode=list`
-    )
+  paletizationApi
+    .get(`/genealogy/component/?order=${order}&mode=list`)
     .then((response) => {
       if (response.status === 200) {
         console.log(response.data);
@@ -205,8 +201,8 @@ export const componentsInOrderList = (order) => (dispatch) => {
 export const getCompressor = (condenserSerial) => async (dispatch) => {
   try {
     console.log("Validando condenser serial");
-    const response = await axios.get(
-      `http://10.13.225.20:8002/api/v1/genealogy/component/?condenser_unit_serial=${condenserSerial}`
+    const response = await paletizationApi.get(
+      `/genealogy/component/?condenser_unit_serial=${condenserSerial}`
     );
     if (response.status === 200) {
       // dispatch(setGenealogyData(response.data));
@@ -226,14 +222,14 @@ export const getCompressor = (condenserSerial) => async (dispatch) => {
 export const createPallet =
   (order, barcode, product, quantity) => (dispatch) => {
     const palletData = {
-      workstation: "MXSG002",
+      workstation: WORKSTATION,
       order: order,
       identifier: barcode,
       product: product,
       quantity: 0,
     };
-    axios
-      .post("http://10.13.225.20:8002/api/v1/paletization/pallets/", palletData)
+    paletizationApi
+      .post("/paletization/pallets/", palletData)
       .then((response) => {
         if (response.status === 201) {
           console.log("Pallet creado con éxito:", response.data);
@@ -257,10 +253,8 @@ export const getAllComponents = (palletIdentifier) => (dispatch) => {
   //   timestamp: new Date().toISOString(),
   // };
   // dispatch(addEvent(startFetchOrders));
-  axios
-    .get(
-      `http://10.13.225.20:8002/api/v1/paletization/pallets/${palletIdentifier}/components/`
-    )
+  paletizationApi
+    .get(`/paletization/pallets/${palletIdentifier}/components/`)
     .then((response) => {
       if (response.status === 200) {
         //dispatch(setLoading(false));
@@ -285,11 +279,8 @@ export const mountComponent = (payload) => (dispatch) => {
   // Devuelve el resultado del montaje para que la vista sepa si la pieza quedó
   // realmente registrada: si el POST falla, el serial debe dejar de contar como
   // montado o el operador no podría volver a escanearlo.
-  return axios
-    .post(
-      `http://10.13.225.20:8002/api/v1/paletization/pallets/${palletId}/components/add/`,
-      data
-    )
+  return paletizationApi
+    .post(`/paletization/pallets/${palletId}/components/add/`, data)
     .then((response) => {
       console.log(response.status);
       console.log("MANDANDO A ACTUALIZAR LOS COMPONENTS");
@@ -324,9 +315,9 @@ export const mountComponent = (payload) => (dispatch) => {
 export const unmountComponentAPI =
   (palletIdentifier, component) => (dispatch) => {
     // Realiza una solicitud DELETE para desmontar el componente
-    axios
+    paletizationApi
       .delete(
-        `http://10.13.225.20:8002/api/v1/paletization/pallets/${palletIdentifier}/components/${component.id}/dismount/`
+        `/paletization/pallets/${palletIdentifier}/components/${component.id}/dismount/`
       )
       .then((response) => {
         if (response.status === 204) {
@@ -353,9 +344,9 @@ export const getLogs = () => (dispatch) => {
   //   timestamp: new Date().toISOString(),
   // };
   // dispatch(addEvent(startFetchOrders));
-  axios
+  paletizationApi
     .get(
-      `http://10.13.225.20:8002/api/v1/paletization/logs/?workstation=MXSG002&page=1&page_size=10`
+      `/paletization/logs/?workstation=${WORKSTATION}&page=1&page_size=10`
     )
     .then((response) => {
       if (response.status === 200) {
@@ -378,8 +369,8 @@ export const reprocessPallet = (palletIdentifier, qty, orderNumber) => (dispatch
     interface: "6",
   };
   console.log(data);
-  return axios
-    .post(`http://10.13.225.20:8002/api/v1/paletization/reprocess/`, data)
+  return paletizationApi
+    .post(`/paletization/reprocess/`, data)
     .then((response) => {
       dispatch(setLoadingProcessInSap(false));
       if (response.status === 200) {
@@ -441,7 +432,7 @@ export const processInSAP =
         full_serial: component.condenser_unit_serial.replace(/\s+/g, "").slice(-18),
       }));
     const xmlData = {
-      IArbpl: "MXSG002",
+      IArbpl: WORKSTATION,
       IAufnr: effectiveOrder,
       IMatnrDestino: orderSelected.matnr.slice(-9),
       ICharg: pallet.identifier,
@@ -453,11 +444,8 @@ export const processInSAP =
     };
     console.log(xmlData);
 
-    return axios
-      .post(
-        `http://10.13.225.20:8002/api/v1/paletization/pallets/sap/notifiy/`,
-        xmlData
-      )
+    return paletizationApi
+      .post(`/paletization/pallets/sap/notifiy/`, xmlData)
       .then((response) => {
         console.log("MANDANDO A NOTIFICAR A SAP");
         dispatch(setLoadingProcessInSap(false));

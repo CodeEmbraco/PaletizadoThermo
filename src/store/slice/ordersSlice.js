@@ -1,6 +1,6 @@
 import { createAction, createSlice } from '@reduxjs/toolkit';
-import axios from 'axios';
 import { endpointsCodes } from './endpointCodes';
+import { ordersApi, WORKSTATION } from '../../config/api';
 
 import { selectEventsLog, addEvent } from './eventsLogSlice';
 import { notifyError } from '../../partials/paletization/Toasts';
@@ -54,15 +54,15 @@ export const getOpenOrdersList = () => (dispatch) => {
       return;
     }
     dispatch(setLoading(true));
-    axios
+    ordersApi
       // _t evita que el navegador sirva una respuesta cacheada: sin esto, al
       // reactivar el cierre de mes se seguía viendo el listado congelado
       // hasta recargar la página.
-      .get('http://10.13.225.20:8001/api/v1/orders', { params: { _t: Date.now() } })
+      .get('/orders', { params: { _t: Date.now() } })
       .then((response) => {
         dispatch(setLoading(false));
         if (response.status === 200) {
-          const filtered_orders = response.data.filter(elemento => elemento.arbpl === "MXSG002");
+          const filtered_orders = response.data.filter(elemento => elemento.arbpl === WORKSTATION);
           console.log(filtered_orders);
           dispatch(setOpenOrdersList(filtered_orders));
         } else {

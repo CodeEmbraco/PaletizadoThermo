@@ -9,6 +9,7 @@ import {
   reprocessPallet,
   selectPallet
 } from "../../store/slice/palletsSlice";
+import { WORKSTATION } from "../../config/api";
 
 // Contraseña de administrador requerida para poder reprocesar un lote desde Logs
 // (configurada vía variable de entorno VITE_REPROCESS_PASSWORD).
@@ -49,7 +50,7 @@ function LogsItem(props) {
       await dispatch(
         reprocessPallet(props.identifier, props.mounted_components_count, props.order)
       );
-      await props.fetchPallets('&workstation=MXSG002');
+      await props.fetchPallets(`&workstation=${WORKSTATION}`);
     } catch (error) {
       console.log("Error al reprocesar el lote: " + error);
     } finally {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import LogsItem from "./LogsTableItem";
 import { ArrowLeft, ArrowRight } from "iconsax-react";
 import DropdownFilter from "../../components/DropdownFilter";
+import { PALETIZATION_API_BASE_URL, WORKSTATION } from "../../config/api";
 
 function LogsTable() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -10,22 +11,27 @@ function LogsTable() {
   const [count, setCount] = useState(0);
   const [activeFilter, setActiveFilter] = useState("all");
 
-  const buildFilterQuery = useCallback((filterValue) => {
-    if (!filterValue || filterValue === "none" || filterValue === "all") {
-      return "&workstation=MXSG002";
-    }
-    return `&workstation=MXSG002&sap_success=${filterValue}`;
-  }, []);
+  const defaultQuery = `&workstation=${WORKSTATION}`;
+
+  const buildFilterQuery = useCallback(
+    (filterValue) => {
+      if (!filterValue || filterValue === "none" || filterValue === "all") {
+        return defaultQuery;
+      }
+      return `${defaultQuery}&sap_success=${filterValue}`;
+    },
+    [defaultQuery]
+  );
 
   const fetchPallets = useCallback(
     async (queryParams, page = currentPage) => {
       const effectiveQuery =
-        queryParams && queryParams !== "&workstation=MXSG002"
+        queryParams && queryParams !== defaultQuery
           ? queryParams
           : buildFilterQuery(activeFilter);
       try {
         const response = await fetch(
-          `http://10.13.225.20:8002/api/v1/paletization/logs/?page=${page}&page_size=10${effectiveQuery}`
+          `${PALETIZATION_API_BASE_URL}/paletization/logs/?page=${page}&page_size=10${effectiveQuery}`
         );
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
@@ -65,7 +71,7 @@ function LogsTable() {
   };
 
   return (
-    <div className="bg-whiterounded-sm relative w-full">
+    <div className="bg-white rounded-sm relative w-full">
       <header className="px-5 py-4 flex justify-between sticky top-0 bg-white z-10">
         <h2 className="text-left font-semibold text-slate-800">
           Resultados:{" "}
@@ -80,37 +86,40 @@ function LogsTable() {
         >
           <DropdownFilter applyFilter={applyFilter} />
           <div className="mr-2 ml-4">
-            <button onClick={handlePrevClick} disabled={currentPage === 1}>
-              {currentPage === 1 ? (
-                <a className="btn bg-white border-slate-200 text-slate-300 cursor-not-allowed">
-                  <ArrowLeft size={20} color="#CBD5E1" />
-                  <span className="hidden sm:inline">&nbsp;Previo</span>
-                </a>
-              ) : (
-                <a className="btn bg-white border-slate-200 hover:border-slate-300 text-black">
-                  <ArrowLeft size={20} />{" "}
-                  <span className="hidden sm:inline">&nbsp;Previo</span>
-                </a>
-              )}
+            <button
+              type="button"
+              onClick={handlePrevClick}
+              disabled={currentPage === 1}
+              className={
+                currentPage === 1
+                  ? "btn bg-white border-slate-200 text-slate-300 cursor-not-allowed"
+                  : "btn bg-white border-slate-200 hover:border-slate-300 text-black"
+              }
+            >
+              <ArrowLeft
+                size={20}
+                color={currentPage === 1 ? "#CBD5E1" : undefined}
+              />
+              <span className="hidden sm:inline">&nbsp;Previo</span>
             </button>
           </div>
 
           <div className="text-right ml-2">
             <button
+              type="button"
               onClick={handleNextClick}
               disabled={currentPage === totalPages}
+              className={
+                currentPage === totalPages
+                  ? "btn bg-white border-slate-200 text-slate-300 cursor-not-allowed"
+                  : "btn bg-white border-slate-200 hover:border-slate-300 text-black"
+              }
             >
-              {currentPage === totalPages ? (
-                <a className="btn bg-white border-slate-200 text-slate-300 cursor-not-allowed">
-                  <span className="hidden sm:inline">Siguiente&nbsp;</span>
-                  <ArrowRight size={20} color="#CBD5E1" />
-                </a>
-              ) : (
-                <a className="btn bg-white border-slate-200 hover:border-slate-300 text-black">
-                  <span className="hidden sm:inline">Siguiente&nbsp;</span>
-                  <ArrowRight size={20} />
-                </a>
-              )}
+              <span className="hidden sm:inline">Siguiente&nbsp;</span>
+              <ArrowRight
+                size={20}
+                color={currentPage === totalPages ? "#CBD5E1" : undefined}
+              />
             </button>
           </div>
         </nav>

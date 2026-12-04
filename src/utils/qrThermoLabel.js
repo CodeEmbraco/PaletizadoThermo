@@ -1,7 +1,6 @@
-import axios from "axios";
+import { qrThermoApi, QR_THERMO_API_BASE_URL } from "../config/api";
 
-export const GET_QR_URL =
-  "http://em10vs0010.embraco.com:8002/api/v1/paletization/thermo/get_qr/";
+export const GET_QR_URL = `${QR_THERMO_API_BASE_URL}/paletization/thermo/get_qr/`;
 
 // Reproduce exactamente la transformación aplicada al imprimir la etiqueta QR
 // Thermo (ver printerComponent.jsx, handlePrintQRThermo), para poder
@@ -17,6 +16,8 @@ export function buildQrThermoLabel(rawGenealogy) {
 }
 
 export async function fetchQrThermoLabel(serialNo) {
-  const response = await axios.post(GET_QR_URL, { serialNo });
+  const response = await qrThermoApi.post("/paletization/thermo/get_qr/", {
+    serialNo,
+  });
   return buildQrThermoLabel(response.data);
 }
