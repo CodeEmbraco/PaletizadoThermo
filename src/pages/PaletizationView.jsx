@@ -412,27 +412,8 @@ function PaletizationView() {
 
     const upperCode = formattedCode.toUpperCase();
 
-    // Límite de cantidad de pallet.
-    // Se cuentan también las piezas en vuelo y la que está en validación:
-    // componentsList sólo refleja lo que el backend ya confirmó, así que
-    // comparando únicamente contra ella se podían admitir escaneos de más
-    // mientras los montajes anteriores seguían viajando.
-    const enVuelo = inFlightSerialsRef.current.size + (pendingMountRef.current ? 1 : 0);
-    const totalComprometido = componentsList.length + enVuelo;
-    if (palletamount && totalComprometido >= palletamount) {
-      notifyError("Cantidad de pallet ya está completada");
-      dispatch(
-        addEventToPaletizationLog({
-          text:
-            "Escaneo RECHAZADO — pallet completo (" +
-            totalComprometido +
-            "/" +
-            palletamount +
-            "): " +
-            upperCode,
-          timestamp: new Date().toISOString(),
-        })
-      );
+    if (!orderSelected?.matnr) {
+      notifyError("Selecciona una orden antes de escanear.");
       return;
     }
 
@@ -442,15 +423,13 @@ function PaletizationView() {
       return;
     }
 
-    // ── Pallet cerrado: bloquear cualquier acción ──
-    if (hasPallet && palletSelected?.sap_attempted) {
-      notifyError("Este pallet ya fue cerrado. Escanea un nuevo pallet.");
-      return;
-    }
-
     // ── Estado intermedio: pallet confirmado, producto del pallet sin validar ──
     // El siguiente escaneo corto se interpreta como el código de producto del pallet.
     if (hasPallet && !palletProductValidated) {
+      if (palletSelected?.sap_attempted) {
+        notifyError("Este pallet ya fue cerrado. Escanea un nuevo pallet.");
+        return;
+      }
       if (formattedCode.length >= 11) {
         notifyError("Escanea primero el código de producto del pallet antes de montar un componente");
         dispatch(
@@ -498,6 +477,37 @@ function PaletizationView() {
         dispatch(
           addEventToPaletizationLog({
             text: "Intento de montar componente sin pallet escaneado: " + upperCode,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        return;
+      }
+
+      // ── Pallet cerrado: bloquear montaje en este pallet ──
+      if (palletSelected?.sap_attempted) {
+        notifyError("Este pallet ya fue cerrado. Escanea un nuevo pallet.");
+        return;
+      }
+
+      // Límite de cantidad de pallet.
+      // Se cuentan también las piezas en vuelo y la que está en validación:
+      // componentsList sólo refleja lo que el backend ya confirmó, así que
+      // comparando únicamente contra ella se podían admitir escaneos de más
+      // mientras los montajes anteriores seguían viajando.
+      const enVuelo = inFlightSerialsRef.current.size + (pendingMountRef.current ? 1 : 0);
+      const totalComprometido = componentsList.length + enVuelo;
+      const numericPalletAmount = Number(palletamount);
+      if (numericPalletAmount > 0 && totalComprometido >= numericPalletAmount) {
+        notifyError("Cantidad de pallet ya está completada");
+        dispatch(
+          addEventToPaletizationLog({
+            text:
+              "Escaneo RECHAZADO — pallet completo (" +
+              totalComprometido +
+              "/" +
+              numericPalletAmount +
+              "): " +
+              upperCode,
             timestamp: new Date().toISOString(),
           })
         );
@@ -569,7 +579,6 @@ function PaletizationView() {
       dispatch(addEventToPaletizationLog({ text: "Consultando resultados de prueba de producto: " + upperCode, timestamp: new Date().toISOString() }));
 
       const testStatus = await Promise.resolve(dispatch(getTestResults(upperCode)));
-      dispatch(getQRThermo(upperCode));
 
       if (testStatus !== 1) {
         releaseMountLock();
@@ -611,7 +620,7 @@ function PaletizationView() {
         return;
       }
 
-      const compressorMaterial = orderSelected.components[0].matnr;
+      const compressorMaterial = orderSelected?.components?.[0]?.matnr || "-";
       const data = {
         palette: palletSelected.identifier,
         condenser: upperCode,
@@ -622,6 +631,7 @@ function PaletizationView() {
       // La pieza NO se monta aquí: queda pendiente hasta que la validación
       // automática de genealogía confirme que todos los componentes están OK.
       pendingMountRef.current = { data, condenserMaterial };
+      dispatch(getQRThermo(upperCode));
       dispatch(
         addEventToPaletizationLog({
           text:
@@ -652,14 +662,6 @@ function PaletizationView() {
       setBarcodePallet(upperCode);
       setIsPalletCreating(true);
       dispatch(addEventToPaletizationLog({ text: "Pallet escaneado: " + upperCode, timestamp: new Date().toISOString() }));
-      if (
-        metadata.length > 0 &&
-        metadata.find((obj) => obj.ID_CARACTMATERIAL === 185)?.DE_VALORCARACTMAT == componentsList.length
-      ) {
-        notifyError("El total de montados no debe superar la cantidad por pallet");
-        setIsPalletCreating(false);
-        return;
-      }
       dispatch(
         createPallet(
           effectiveOrder,
@@ -676,10 +678,33 @@ function PaletizationView() {
   const reportModalOpen = useSelector(selectPaletizationReportOpen);
 
   useScanDetection({
-    // Con el modal del reporte abierto, un serial escaneado en sus filtros
-    // no debe disparar el flujo de montaje.
+    // Ignorar escaneos cuando hay algún modal abierto o un campo editable enfocado
+    // (reportes, contraseña de cierre de mes, configuración, órdenes, cantidad de pallet, etc.).
     onComplete: (code) => {
-      if (reportModalOpen) return;
+      if (
+        reportModalOpen ||
+        infoModalOpen ||
+        isEditingPalletAmount ||
+        mismatchOpen ||
+        palletProductMismatchOpen ||
+        duplicateOpen ||
+        qrValidationModal.open
+      ) {
+        return;
+      }
+      const activeEl = document.activeElement;
+      if (
+        activeEl &&
+        (activeEl.tagName === "INPUT" ||
+          activeEl.tagName === "TEXTAREA" ||
+          activeEl.tagName === "SELECT" ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
       handleScan(code);
     },
   });
@@ -923,25 +948,35 @@ function PaletizationView() {
   };
 
   const handlePalletAmountChange = (e) => {
-    setEditablePalletAmount(e.target.value);
-    dispatch(setPalletAmount(e.target.value));
+    const raw = e.target.value;
+    if (raw === "") {
+      setEditablePalletAmount("");
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isNaN(parsed)) {
+      setEditablePalletAmount(parsed);
+      if (parsed >= 1) {
+        dispatch(setPalletAmount(Math.floor(parsed)));
+      }
+    }
+  };
+
+  const commitPalletAmount = () => {
+    setIsEditingPalletAmount(false);
+    const parsed = Number(editablePalletAmount);
+    const safeValue = !Number.isNaN(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+    setEditablePalletAmount(safeValue);
+    dispatch(setPalletAmount(safeValue));
   };
 
   const handlePalletAmountBlur = () => {
-    setIsEditingPalletAmount(false);
-    // You might want to validate the value here
-    if (editablePalletAmount < 1) {
-      setEditablePalletAmount(1);
-    }
+    commitPalletAmount();
   };
 
   const handlePalletAmountKeyPress = (e) => {
     if (e.key === "Enter") {
-      setIsEditingPalletAmount(false);
-      // You might want to validate the value here
-      if (editablePalletAmount < 1) {
-        setEditablePalletAmount(1);
-      }
+      commitPalletAmount();
     }
   };
 
