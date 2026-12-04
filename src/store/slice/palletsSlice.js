@@ -12,10 +12,12 @@ import {
 } from "../../partials/paletization/Toasts";
 import { tailwindConfig } from "../../utils/Utils";
 import { endpointsCodes } from "./endpointCodes";
+import { addEventToPaletizationLog } from "./eventsLogSlice";
 
 const initialState = {
   pallet: {},
   components: [],
+  notFound: { code: null, msg: "", state: false },
   componentsJoined: false,
   genealogyData: {},
   loadingProcessInSap: false,
@@ -66,10 +68,13 @@ const palletsSlice = createSlice({
     setNotFound: (state, action) => {
       state.notFound = action.payload;
     },
+    setLogs: (state, action) => {
+      state.logs = action.payload;
+    },
     unmountComponent: (state, action) => {
-      const component = action.payload;
+      const targetComponent = action.payload;
       state.components = state.components.filter(
-        (component) => component.id !== component.id
+        (item) => item.id !== targetComponent.id
       );
     },
     setComponentsJoined: (state, action) => {
@@ -96,6 +101,8 @@ const palletsSlice = createSlice({
 export const {
   setPallet,
   setComponents,
+  setNotFound,
+  setLogs,
   unmountComponent,
   setComponentsJoined,
   setGenealogyData,
@@ -122,7 +129,7 @@ export const selectComponentsInOrderList = (state) =>
   state.pallets.componentsInOrderList;
 
 export const selectChartDataOrderProgress = (state) =>
-  state.pallets.chartDataProgress;
+  state.pallets.chartDataOrderProgress;
 
 export const selectLogs = (state) => state.pallets.logs;
 
@@ -143,7 +150,7 @@ export const joinComponents = (payload) => (dispatch) => {
     })
     .catch((error) => {
       notifyError("El componente con este compresor/condensador ya ha sido escaneado.");
-      console.log(error.response.status);
+      console.log(error?.response?.status);
     });
 };
 
@@ -162,10 +169,11 @@ export const countComponentsJoinedInOrder = (order) => (dispatch) => {
       }
     })
     .catch((error) => {
-      if (error.response.status === 404) {
-      } else if (error.response.status == 400) {
+      const status = error?.response?.status;
+      if (status === 404) {
+      } else if (status === 400) {
       }
-      console.log(error.response.status);
+      console.log(status);
       // Manejo de errores, si es necesario
     });
 };
@@ -185,10 +193,11 @@ export const componentsInOrderList = (order) => (dispatch) => {
       }
     })
     .catch((error) => {
-      if (error.response.status === 404) {
-      } else if (error.response.status == 400) {
+      const status = error?.response?.status;
+      if (status === 404) {
+      } else if (status === 400) {
       }
-      console.log(error.response.status);
+      console.log(status);
       // Manejo de errores, si es necesario
     });
 };
@@ -357,45 +366,49 @@ export const getLogs = () => (dispatch) => {
 };
 
 export const reprocessPallet = (palletIdentifier, qty, orderNumber) => (dispatch) => {
-  // Realiza una solicitud DELETE para desmontar el componente
-  console.log("Empezando a reprocesar el pallet")
+  console.log("Empezando a reprocesar el pallet");
+  dispatch(setLoadingProcessInSap(true));
   const data = {
     pallet: palletIdentifier,
     qty: qty,
-    interface: "6"
+    interface: "6",
   };
-  console.log(data)
+  console.log(data);
   return axios
     .post(`http://10.13.225.20:8002/api/v1/paletization/reprocess/`, data)
-
     .then((response) => {
+      dispatch(setLoadingProcessInSap(false));
       if (response.status === 200) {
-        dispatch(setLoadingProcessInSap(false));
         console.log(response.data);
         if (
-          response.data.EMessage ===
+          response.data?.EMessage ===
           "Process Notification executed successfully"
         ) {
           console.log("Notificación exitosa");
-          notifySuccesInSAP(xmlData.ICharg, response.data.EMessage);
+          notifySuccesInSAP(palletIdentifier, response.data.EMessage);
           const palletHasBeenNotified = {
-            text: "Pallet notificado: " + xmlData.ICharg,
+            text: "Pallet notificado: " + palletIdentifier,
             timestamp: new Date().toISOString(),
           };
           dispatch(addEventToPaletizationLog(palletHasBeenNotified));
-          dispatch(setPalletNotified({ ICharg: xmlData.ICharg }));
-          dispatch(getOrderDetail(orderNumber));
+          return { success: true };
         } else {
-          dispatch(setLoadingProcessInSap(false));
           console.log("Error!");
-          console.log(response.data.EMessage);
-          notifyErrorInSAP(xmlData.ICharg, response.data.EMessage);
+          console.log(response.data?.EMessage);
+          notifyErrorInSAP(
+            palletIdentifier,
+            response.data?.EMessage || "Error al reprocesar el pallet"
+          );
+          return { success: false };
         }
       }
+      return { success: false };
     })
     .catch((error) => {
-      // Maneja los errores, como lo hiciste anteriormente
+      dispatch(setLoadingProcessInSap(false));
       endpointsCodes(error, dispatch, setNotFound);
+      notifyErrorInSAP(palletIdentifier, error?.message || "Error de conexión");
+      return { success: false };
     });
 };
 
@@ -403,7 +416,10 @@ export const processInSAP =
   (orderSelected, pallet, components, effectiveOrder) => (dispatch) => {
     dispatch(setLoadingProcessInSap(true));
     const currentDatetime = new Date();
-    const currentDate = currentDatetime.toISOString().split("T")[0];
+    const year = currentDatetime.getFullYear();
+    const month = String(currentDatetime.getMonth() + 1).padStart(2, "0");
+    const day = String(currentDatetime.getDate()).padStart(2, "0");
+    const currentDate = `${year}-${month}-${day}`;
     const currentTime = currentDatetime.toLocaleTimeString("en-US", {
       hour12: false,
     });
@@ -440,11 +456,11 @@ export const processInSAP =
       )
       .then((response) => {
         console.log("MANDANDO A NOTIFICAR A SAP");
+        dispatch(setLoadingProcessInSap(false));
         if (response.status === 200) {
-          dispatch(setLoadingProcessInSap(false));
           console.log(response.data);
           if (
-            response.data.EMessage ===
+            response.data?.EMessage ===
             "Process Notification executed successfully"
           ) {
             console.log("Notificación exitosa");
@@ -452,10 +468,9 @@ export const processInSAP =
             dispatch(getAllComponents(pallet.identifier));
             return { success: true };
           } else {
-            dispatch(setLoadingProcessInSap(false));
             console.log("Error!");
-            console.log(response.data.EMessage);
-            notifyErrorInSAP(xmlData.ICharg, response.data.EMessage);
+            console.log(response.data?.EMessage);
+            notifyErrorInSAP(xmlData.ICharg, response.data?.EMessage);
             return { success: false };
           }
         }
@@ -464,7 +479,7 @@ export const processInSAP =
       .catch((error) => {
         dispatch(setLoadingProcessInSap(false));
         console.log(error);
-        notifyErrorInSAP(xmlData.ICharg, error.message);
+        notifyErrorInSAP(xmlData.ICharg, error?.message || "Error de conexión");
         return { success: false };
       });
   };

@@ -913,6 +913,8 @@ function PaletizationView() {
         })
       );
       handleNew();
+    } else {
+      setHasProcessed(false);
     }
   }
 

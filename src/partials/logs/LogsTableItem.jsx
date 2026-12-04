@@ -10,8 +10,9 @@ import {
   selectPallet
 } from "../../store/slice/palletsSlice";
 
-// Contraseña de administrador requerida para poder reprocesar un lote desde Logs.
-const REPROCESS_PASSWORD = "Nidec2026";
+// Contraseña de administrador requerida para poder reprocesar un lote desde Logs
+// (configurada vía variable de entorno VITE_REPROCESS_PASSWORD).
+const REPROCESS_PASSWORD = import.meta.env.VITE_REPROCESS_PASSWORD || "";
 
 function LogsItem(props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -32,7 +33,7 @@ function LogsItem(props) {
   };
 
   const handleValidatePassword = () => {
-    if (passwordInput === REPROCESS_PASSWORD) {
+    if (REPROCESS_PASSWORD && passwordInput === REPROCESS_PASSWORD) {
       setPasswordError(false);
       setPasswordInput("");
       setPasswordModalOpen(false);
@@ -45,7 +46,9 @@ function LogsItem(props) {
   const handleReprocess = async () => {
     setIsloading(true);
     try {
-      await dispatch(reprocessPallet(props.identifier, props.mounted_components_count));
+      await dispatch(
+        reprocessPallet(props.identifier, props.mounted_components_count, props.order)
+      );
       await props.fetchPallets('&workstation=MXSG002');
     } catch (error) {
       console.log("Error al reprocesar el lote: " + error);
