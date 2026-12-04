@@ -1,45 +1,15 @@
-import Button from "@material-ui/core/Button";
-import FormControl from "@material-ui/core/FormControl";
-import Input from "@material-ui/core/Input";
-import InputLabel from "@material-ui/core/InputLabel";
-import MenuItem from "@material-ui/core/MenuItem";
-import Select from "@material-ui/core/Select";
-import { makeStyles } from "@material-ui/core/styles";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Print_Service } from "./printService";
 import { notifyError } from "./partials/paletization/Toasts";
 import { fetchQrThermoLabel } from "./utils/qrThermoLabel";
 import { getRevisionLabel } from "./utils/revisionLabel";
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    display: "flex",
-    flexWrap: "wrap",
-    "& button": {
-      flexBasis: "70%",
-      margin: "2%",
-      backgroundColor: "rgb(0 155 74 / var(--tw-bg-opacity))",
-      color: "white",
-      "&:hover": {
-        backgroundColor: "rgb(0 120 56 / var(--tw-bg-opacity))",
-      },
-    },
-  },
-  container: {
-    display: "flex",
-    flexWrap: "wrap",
-  },
-  formControl: {
-    marginTop: "5%",
-    marginBottom: "7%",
-    minWidth: 140,
-  },
-}));
-
 export default function PrinterComponent({ barcodeProduct }) {
-  const classes = useStyles();
-  const [deviceList, setDevices] = React.useState([]);
-  const [printer, setPrinter] = React.useState("");
+  const [deviceList, setDevices] = useState([]);
+  const [selectedPrinterIdx, setSelectedPrinterIdx] = useState("");
+
+  const printer =
+    selectedPrinterIdx !== "" ? deviceList[Number(selectedPrinterIdx)] || null : null;
 
   useEffect(() => {
     if (!window.BrowserPrint?.getLocalDevices) {
@@ -58,7 +28,7 @@ export default function PrinterComponent({ barcodeProduct }) {
   }, []);
 
   const handleChange = (event) => {
-    setPrinter(event.target.value);
+    setSelectedPrinterIdx(event.target.value);
   };
 
   function formatZPLDate(date) {
@@ -134,56 +104,42 @@ export default function PrinterComponent({ barcodeProduct }) {
   };
 
   return (
-    <>
-      <FormControl className={classes.formControl}>
-        <InputLabel id="demo-dialog-select-label">Impresoras</InputLabel>
-        <Select
-          labelId="demo-dialog-select-label"
-          id="demo-dialog-select"
-          value={printer}
-          onChange={handleChange}
-          input={<Input />}
-          MenuProps={{
-            getContentAnchorEl: null,
-            anchorOrigin: {
-              vertical: "bottom",
-              horizontal: "left",
-            },
-            transformOrigin: {
-              vertical: "top",
-              horizontal: "left",
-            },
-            PaperProps: {
-              style: {
-                color: "black",
-              },
-            },
-          }}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 min-w-[140px]">
+        <label
+          htmlFor="zebra-printer-select"
+          className="text-xs font-medium text-slate-600"
         >
+          Impresoras
+        </label>
+        <select
+          id="zebra-printer-select"
+          value={selectedPrinterIdx}
+          onChange={handleChange}
+          className="w-64 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-black focus:border-primary focus:outline-none"
+        >
+          <option value="">Selecciona una impresora</option>
           {deviceList.map((device, indx) => (
-            <MenuItem
-              value={device}
-              key={indx}
-              style={{ color: "black" }} // Establece el color del texto en negro
-            >
+            <option value={String(indx)} key={device.uid || device.name || indx}>
               {device.name}
-            </MenuItem>
+            </option>
           ))}
-        </Select>
-      </FormControl>
-      <div className={classes.root}>
-        <Button
+        </select>
+      </div>
+      <div>
+        <button
+          type="button"
           onClick={handlePrintQRThermo}
-          className={
-            "w-64 h-12 rounded text-base flex justify-center hover:bg-green-500"
-          }
-          variant="contained"
           disabled={!printer}
+          className={`w-64 h-12 rounded text-base font-medium text-white flex items-center justify-center transition ${
+            printer
+              ? "bg-primary hover:bg-green-700 cursor-pointer"
+              : "bg-slate-300 text-slate-500 cursor-not-allowed"
+          }`}
         >
           Imprimir QR Thermo
-        </Button>
+        </button>
       </div>
-      <div className={classes.root}></div>
-    </>
+    </div>
   );
 }

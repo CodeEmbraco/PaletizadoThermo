@@ -1,4 +1,3 @@
-import { makeStyles } from "@material-ui/core/styles";
 import {
   Add,
   Box1,
@@ -74,27 +73,8 @@ import {
   notifyPalletProductValidated,
   notifyProductScanned,
 } from "../partials/paletization/Toasts";
-import { fetchQrThermoLabel } from "../utils/qrThermoLabel";
-
-const useStyles = makeStyles((theme) => ({
-  root: {
-    display: "flex",
-    flexWrap: "wrap",
-    "& button": {
-      flexBasis: "20%",
-      margin: "2%",
-    },
-  },
-  container: {
-    display: "flex",
-    flexWrap: "wrap",
-  },
-  formControl: {
-    marginTop: "5%",
-    marginBottom: "7%",
-    minWidth: 120,
-  },
-}));
+import { useMountLock } from "../hooks/useMountLock";
+import { useQrLabelValidation } from "../hooks/useQrLabelValidation";
 
 // Los seriales se comparan siempre normalizados: el lector puede intercalar
 // espacios y el backend los devuelve tal como se guardaron. Sin esto, dos
@@ -102,10 +82,6 @@ const useStyles = makeStyles((theme) => ({
 // distintas y se montarían dos veces.
 const normalizeSerial = (serial) =>
   String(serial ?? "").replace(/\s+/g, "").toUpperCase();
-
-// Margen para que las consultas encadenadas de un montaje (resultados de
-// prueba, genealogía, torque y POST) terminen antes de liberar el candado.
-const MOUNT_LOCK_TIMEOUT_MS = 30000;
 
 function PaletizationView() {
   const testResultsList = useSelector(selectTestResults);
@@ -153,14 +129,18 @@ function PaletizationView() {
     reason: "",
   });
 
-  // ── Re-escaneo del QR ya impreso: detalle de la comparación contra el endpoint ──
-  const [qrValidationModal, setQrValidationModal] = useState({
-    open: false,
-    allOk: false,
-    serialNo: "",
-    rows: [],
-    errorMessage: "",
-  });
+  const dispatch = useDispatch();
+
+  const { qrValidationModal, setQrValidationModal, handleValidateQrLabel } =
+    useQrLabelValidation({
+      onLog: (text) =>
+        dispatch(
+          addEventToPaletizationLog({
+            text,
+            timestamp: new Date().toISOString(),
+          })
+        ),
+    });
 
   const labelRef = useRef();
 
@@ -174,48 +154,24 @@ function PaletizationView() {
   // un re-escaneo no vería la pieza como montada. Este set cubre esa ventana.
   const inFlightSerialsRef = useRef(new Set());
 
-  // Serial cuyo montaje se está procesando en este momento (desde el escaneo
-  // hasta que el POST responde). Sirve de candado: mientras haya uno en curso
-  // no se admite otro escaneo de componente.
-  const mountingSerialRef = useRef(null);
-
-  // Si la genealogía o el torque nunca responden, el candado quedaría puesto y
-  // la estación no aceptaría más escaneos. El watchdog lo libera pasado el
-  // tiempo límite para que el operador pueda reintentar.
-  const mountLockTimerRef = useRef(null);
-
-  const releaseMountLock = () => {
-    mountingSerialRef.current = null;
-    if (mountLockTimerRef.current) {
-      clearTimeout(mountLockTimerRef.current);
-      mountLockTimerRef.current = null;
-    }
-  };
-
-  const takeMountLock = (serial) => {
-    mountingSerialRef.current = serial;
-    if (mountLockTimerRef.current) clearTimeout(mountLockTimerRef.current);
-    mountLockTimerRef.current = setTimeout(() => {
-      if (mountingSerialRef.current !== serial) return;
-      mountingSerialRef.current = null;
-      mountLockTimerRef.current = null;
+  const { mountingSerialRef, takeMountLock, releaseMountLock } = useMountLock({
+    onTimeout: (serial) => {
       pendingMountRef.current = null;
       notifyError(
-        "El componente " + serial + " no completó su validación. Escanéalo de nuevo."
+        "El componente " +
+          serial +
+          " no completó su validación. Escanéalo de nuevo."
       );
       dispatch(
         addEventToPaletizationLog({
           text:
-            "Montaje LIBERADO por tiempo de espera (sin respuesta de validación): " + serial,
+            "Montaje LIBERADO por tiempo de espera (sin respuesta de validación): " +
+            serial,
           timestamp: new Date().toISOString(),
         })
       );
-    }, MOUNT_LOCK_TIMEOUT_MS);
-  };
-
-  useEffect(() => releaseMountLock, []);
-
-  const dispatch = useDispatch();
+    },
+  });
 
   const [selectedItems, setSelectedItems] = useState([]);
 
@@ -309,89 +265,6 @@ function PaletizationView() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Convierte el string aplanado "CAMPO1,VALOR1,CAMPO2,VALOR2,..." en pares
-  // ordenados campo→valor.
-  const parseQrPairs = (flatUpperString) => {
-    const tokens = flatUpperString.split(",");
-    const pairs = [];
-    for (let i = 0; i + 1 < tokens.length; i += 2) {
-      pairs.push([tokens[i], tokens[i + 1]]);
-    }
-    return pairs;
-  };
-
-  // Re-escaneo de la etiqueta QR ya impresa: compara, campo por campo, el
-  // contenido físico contra lo que trae el endpoint de genealogía en este
-  // momento, y muestra el detalle completo en un modal. La pistola lee el QR
-  // con mayúsculas/minúsculas inconsistentes (ej. "cOMPRESSORstg2pn",
-  // "519700042f00p"), así que toda la comparación se hace en mayúsculas para
-  // no confundir ruido del escáner con un error real.
-  const handleValidateQrLabel = async (scannedLabelRaw) => {
-    const scannedUpper = scannedLabelRaw.trim().toUpperCase();
-    const scannedPairs = parseQrPairs(scannedUpper);
-    const scannedMap = new Map(scannedPairs);
-    const serialNo = scannedMap.get("CDUASSEMBLYSN") || null;
-
-    if (!serialNo) {
-      setQrValidationModal({
-        open: true,
-        allOk: false,
-        serialNo: "",
-        rows: [],
-        errorMessage:
-          "No se pudo identificar el serial del CDU en el QR escaneado.",
-      });
-      dispatch(
-        addEventToPaletizationLog({
-          text: "Validación de QR impreso RECHAZADA: formato no reconocido.",
-          timestamp: new Date().toISOString(),
-        })
-      );
-      return;
-    }
-
-    try {
-      const expectedLabel = (await fetchQrThermoLabel(serialNo)).toUpperCase();
-      const expectedPairs = parseQrPairs(expectedLabel);
-
-      const seenFields = new Set();
-      const rows = expectedPairs.map(([field, expected]) => {
-        seenFields.add(field);
-        const scanned = scannedMap.has(field) ? scannedMap.get(field) : "(falta)";
-        return { field, expected, scanned, ok: scanned === expected };
-      });
-      scannedMap.forEach((scanned, field) => {
-        if (seenFields.has(field)) return;
-        rows.push({ field, expected: "(falta)", scanned, ok: false });
-      });
-
-      const allOk = rows.every((row) => row.ok);
-      setQrValidationModal({ open: true, allOk, serialNo, rows, errorMessage: "" });
-      dispatch(
-        addEventToPaletizationLog({
-          text: allOk
-            ? "QR impreso validado correctamente contra la genealogía actual: " + serialNo
-            : "QR impreso NO coincide con la genealogía actual: " + serialNo,
-          timestamp: new Date().toISOString(),
-        })
-      );
-    } catch (error) {
-      setQrValidationModal({
-        open: true,
-        allOk: false,
-        serialNo,
-        rows: [],
-        errorMessage: "No se pudo validar el QR: error consultando la genealogía.",
-      });
-      dispatch(
-        addEventToPaletizationLog({
-          text: "Error validando QR impreso (" + serialNo + "): " + error.message,
-          timestamp: new Date().toISOString(),
-        })
-      );
-    }
-  };
 
   const handleScan = async (rawCode) => {
     // use-scan-detection deja el literal "Enter"/"Escape" pegado al inicio

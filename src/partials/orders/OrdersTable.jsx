@@ -7,43 +7,6 @@ import {   getOpenOrdersList, selectOpenOrdersList, selectLoading } from '../../
 function OrdersTable({
   selectedItems
 }) {
-
-  const orders = [
-    {
-      id: '0',
-      name: '102343261',
-      email: '515380138',
-      location: 'UM2U3115U',
-      orders: '363',
-      lastOrder: '351',
-      spent: '2023-06-14',
-      refunds: '-',
-      fav: true
-    },
-    {
-      id: '1',
-      name: '102349877',
-      email: '513301867..ZP',
-      location: 'EM3Y60HLP',
-      orders: '500',
-      lastOrder: '0',
-      spent: '2023-06-07',
-      refunds: '4',
-      fav: false
-    },
-    {
-      id: '2',
-      name: '102355400',
-      email: '113341219',
-      location: '---',
-      orders: '44200',
-      lastOrder: '7688',
-      spent: '2023-06-20',
-      refunds: '1',
-      fav: true
-    },
-  ];
-
   const [selectAll, setSelectAll] = useState(false);
   const [isCheck, setIsCheck] = useState([]);
 
