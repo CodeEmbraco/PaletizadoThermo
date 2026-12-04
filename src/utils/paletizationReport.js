@@ -97,12 +97,22 @@ export function downloadReportCsv(results) {
 
 export async function downloadReportXlsx(results) {
   // Carga diferida: la librería solo se descarga cuando se pide un Excel.
-  const XLSX = await import("xlsx");
-  const sheet = XLSX.utils.aoa_to_sheet([REPORT_HEADERS, ...toRows(results)]);
-  sheet["!cols"] = REPORT_HEADERS.map((header) => ({
-    wch: Math.max(header.length, 20),
+  const { default: writeXlsxFile } = await import("write-excel-file/browser");
+  const headerRow = REPORT_HEADERS.map((value) => ({
+    value,
+    fontWeight: "bold",
   }));
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "Reporte");
-  XLSX.writeFile(book, buildFileName("xlsx"));
+  const dataRows = toRows(results).map((row) =>
+    row.map((value) => ({
+      value: value === null || value === undefined ? "" : String(value),
+    }))
+  );
+  const columns = REPORT_HEADERS.map((header) => ({
+    width: Math.max(header.length, 20),
+  }));
+  await writeXlsxFile([headerRow, ...dataRows], {
+    columns,
+    sheet: "Reporte",
+    fileName: buildFileName("xlsx"),
+  });
 }
