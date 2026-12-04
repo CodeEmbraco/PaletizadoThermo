@@ -13,7 +13,7 @@ import BrowserPrintComponent from "../printerComponent";
 import Stepper from "@keyvaluesystems/react-vertical-stepper";
 import { Barcode } from "iconsax-react";
 
-import useScanDetection from "use-scan-detection";
+import useScanDetection from "../hooks/useScanDetection";
 
 import { useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
