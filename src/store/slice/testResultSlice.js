@@ -1,6 +1,7 @@
-import { createAction, createSlice } from '@reduxjs/toolkit';
-import axios from 'axios';
+import { createSlice } from '@reduxjs/toolkit';
 import { endpointsCodes } from './endpointCodes';
+import { testResultsApi } from '../../config/api';
+import { notifyError } from '../../partials/paletization/Toasts';
 
 const initialState = {
     globalStatus : '',
@@ -55,13 +56,9 @@ export const selectServiceStatuses = (state) => state.testResults.serviceStatuse
 
 export default testResultsSlice.reducer;
 
-async function call(url) {
-    try {
-        const res = await axios.get(url)
-        return res.data
-    } catch (error) {
-        throw error
-    }
+async function call(path) {
+    const res = await testResultsApi.get(path);
+    return res.data;
 }
 
 function defineGlobalStatus(...statuses) {
@@ -77,24 +74,26 @@ function defineGlobalStatus(...statuses) {
 // montar con getFanTorqueResult (ver abajo).
 export const getTestResults = (barcode) => async (dispatch) => {
     try {
-        const data1 = await call(`http://em10vs0010.embraco.com:8001/api/v1/test-result?barcode=${barcode}`)
-        const data2 = await call(`http://em10vs0010.embraco.com:8001/api/v1/test-result-daqsys?barcode=${barcode}`)
+        const [data1, data2] = await Promise.all([
+            call(`/test-result?barcode=${barcode}`),
+            call(`/test-result-daqsys?barcode=${barcode}`),
+        ]);
 
          // Validaciones
         if (!data1?.results || data1.results.length === 0) {
-            alert("Falta la prueba del servicio PLIS-RESULT");
-            const status = defineGlobalStatus(0, data2.global_status);
-            dispatch(setTestResults([...(data1.results || []), ...(data2.results || [])]))
+            notifyError("Falta la prueba del servicio PLIS-RESULT");
+            const status = defineGlobalStatus(0, data2?.global_status ?? 0);
+            dispatch(setTestResults([...(data1?.results || []), ...(data2?.results || [])]))
             dispatch(setGlobalStatus(status))
             dispatch(setServiceStatus({ key: "testResult", status: 0 }))
-            dispatch(setServiceStatus({ key: "daqsys", status: data2.global_status }))
+            dispatch(setServiceStatus({ key: "daqsys", status: data2?.global_status ?? 0 }))
             return status;
         }
 
         if (!data2?.results || data2.results.length === 0) {
-            alert("Falta la prueba del servicio DAQSYS");
+            notifyError("Falta la prueba del servicio DAQSYS");
             const status = defineGlobalStatus(data1.global_status, 0);
-            dispatch(setTestResults([...data1.results, ...(data2.results || [])]))
+            dispatch(setTestResults([...data1.results, ...(data2?.results || [])]))
             dispatch(setGlobalStatus(status))
             dispatch(setServiceStatus({ key: "testResult", status: data1.global_status }))
             dispatch(setServiceStatus({ key: "daqsys", status: 0 }))
@@ -119,7 +118,7 @@ export const getTestResults = (barcode) => async (dispatch) => {
 // Se consulta justo antes de montar.
 export const getFanTorqueResult = (fanBarcode) => async (dispatch) => {
     try {
-        const data = await call(`http://em10vs0010.embraco.com:8001/api/v1/test-result-ecmfan?barcode=${fanBarcode}`)
+        const data = await call(`/test-result-ecmfan?barcode=${fanBarcode}`)
 
         if (!data?.results || data.results.length === 0) {
             dispatch(setServiceStatus({ key: "ecmfan", status: 0 }))
