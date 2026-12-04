@@ -20,13 +20,13 @@ const eventsLogSlice = createSlice({
       state.eventsLog = state.eventsLog.concat(action.payload);
     },
     setGenealogyLog: (state, action) => {
-      state.eventsLog.genealogyLog = action.payload;
+      state.genealogyLog = action.payload;
     },
     addEventToGenealogyLog: (state, action) => {
       state.genealogyLog = state.genealogyLog.concat(action.payload);
     },
     setPaletizationLog: (state, action) => {
-      state.eventsLog.paletizationLog = action.payload;
+      state.paletizationLog = action.payload;
     },
     addEventToPaletizationLog: (state, action) => {
       state.paletizationLog = state.paletizationLog.concat(action.payload);

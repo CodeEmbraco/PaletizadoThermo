@@ -9,6 +9,7 @@ const initialState = {
   palletAmount: 0,
   differentOrderSelected: null,
   qrGenealogy: [],
+  notFound: { code: null, msg: "", state: false },
 };
 
 const orderSelectedSlice = createSlice({
@@ -31,6 +32,9 @@ const orderSelectedSlice = createSlice({
     setQrGenealogy: (state, action) => {
       state.qrGenealogy = action.payload;
     },
+    setNotFound: (state, action) => {
+      state.notFound = action.payload;
+    },
   },
 });
 
@@ -40,6 +44,7 @@ export const {
   setPalletAmount,
   setDifferentOrderSelected,
   setQrGenealogy,
+  setNotFound,
 } = orderSelectedSlice.actions;
 
 export const selectOrderSelected = (state) => state.orderSelected.orderSelected;
@@ -106,6 +111,7 @@ export const getPalletSeriesFromSAP =
 
       if (!response.ok) {
         notifyError("Hubo un error recuperando la data de la orden");
+        return;
       }
 
       const data = await response.json();
@@ -155,7 +161,7 @@ export const getQRThermo = (serialNo) => (dispatch) => {
             dispatch(setDifferentOrderSelected(orderValue));
           }
         }
-      } else if (response.status === 200) {
+      } else {
         console.log("QR thermo no obtenido", response.data);
       }
     })

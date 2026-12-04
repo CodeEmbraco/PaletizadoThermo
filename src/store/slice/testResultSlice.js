@@ -5,6 +5,7 @@ import { endpointsCodes } from './endpointCodes';
 const initialState = {
     globalStatus : '',
     testResults : [],
+    notFound: { code: null, msg: "", state: false },
     serviceStatuses: {
       testResult: null,
       daqsys: null,
@@ -30,6 +31,9 @@ const testResultsSlice = createSlice({
           },
         setServiceStatus: (state, action) => {
             state.serviceStatuses[action.payload.key] = action.payload.status;
+          },
+        setNotFound: (state, action) => {
+            state.notFound = action.payload;
           }
       },
 });
@@ -39,6 +43,7 @@ export const {
     setGlobalStatus,
     setServiceStatuses,
     setServiceStatus,
+    setNotFound,
   } = testResultsSlice.actions;
 
 
@@ -111,15 +116,10 @@ export const getTestResults = (barcode) => async (dispatch) => {
 
 // Prueba de torque ECMFAN del FAN, componente aparte del condensador
 // (su serial sale de la genealogía del QR, no del escaneo inicial).
-// Se consulta justo antes de montar. El serial del fan en el QR trae el
-// prefijo "51" que la tabla Torque_Data no incluye, así que se recorta.
+// Se consulta justo antes de montar.
 export const getFanTorqueResult = (fanBarcode) => async (dispatch) => {
-    const torqueSerial = fanBarcode;
-    //   && fanBarcode.startsWith("51")
-    //   ? fanBarcode.slice(2)
-    //   : fanBarcode;
     try {
-        const data = await call(`http://em10vs0010.embraco.com:8001/api/v1/test-result-ecmfan?barcode=${torqueSerial}`)
+        const data = await call(`http://em10vs0010.embraco.com:8001/api/v1/test-result-ecmfan?barcode=${fanBarcode}`)
 
         if (!data?.results || data.results.length === 0) {
             dispatch(setServiceStatus({ key: "ecmfan", status: 0 }))
