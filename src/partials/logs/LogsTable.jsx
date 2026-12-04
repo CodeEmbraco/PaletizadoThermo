@@ -1,134 +1,68 @@
-import React, { useState, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
-
-import {
-  getOpenOrdersList,
-  selectOpenOrdersList,
-} from "../../store/slice/ordersSlice";
-
-import {
-  getLogs,
-  selectComponents,
-  selectLogs,
-  selectPallet,
-} from "../../store/slice/palletsSlice";
+import React, { useState, useEffect, useCallback } from "react";
 import LogsItem from "./LogsTableItem";
-import {
-  ArrowCircleRight,
-  ArrowLeft,
-  ArrowRight,
-  ArrowRight2,
-} from "iconsax-react";
+import { ArrowLeft, ArrowRight } from "iconsax-react";
 import DropdownFilter from "../../components/DropdownFilter";
+
 function LogsTable() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [pallets, setPallets] = useState([]);
-  const [count, setCount] = useState(0)
+  const [count, setCount] = useState(0);
+  const [activeFilter, setActiveFilter] = useState("all");
+
+  const buildFilterQuery = useCallback((filterValue) => {
+    if (!filterValue || filterValue === "none" || filterValue === "all") {
+      return "&workstation=MXSG002";
+    }
+    return `&workstation=MXSG002&sap_success=${filterValue}`;
+  }, []);
+
+  const fetchPallets = useCallback(
+    async (queryParams, page = currentPage) => {
+      const effectiveQuery =
+        queryParams && queryParams !== "&workstation=MXSG002"
+          ? queryParams
+          : buildFilterQuery(activeFilter);
+      try {
+        const response = await fetch(
+          `http://10.13.225.20:8002/api/v1/paletization/logs/?page=${page}&page_size=10${effectiveQuery}`
+        );
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        const nextPallets = data?.results?.pallets || [];
+        const nextCount = data?.count || 0;
+        setPallets(nextPallets);
+        setCount(nextCount);
+        setTotalPages(Math.max(1, Math.ceil(nextCount / 10)));
+      } catch (error) {
+        console.error("Error fetching pallets:", error);
+      }
+    },
+    [activeFilter, buildFilterQuery, currentPage]
+  );
 
   useEffect(() => {
-    fetchPallets("&workstation=MXSG002");
-  }, [currentPage]);
-
-  const fetchPallets = async (queryParams) => {
-    try {
-      const response = await fetch(
-        `http://10.13.225.20:8002/api/v1/paletization/logs/?page=${currentPage}&page_size=10${queryParams}`
-      );
-      const data = await response.json();
-      setPallets(data.results.pallets);
-      setCount(data.count);
-      setTotalPages(Math.ceil(data.count / 10)); // Assuming 10 pallets per page
-    } catch (error) {
-      console.error("Error fetching pallets:", error);
-    }
-  };
+    fetchPallets(buildFilterQuery(activeFilter), currentPage);
+  }, [activeFilter, currentPage, buildFilterQuery, fetchPallets]);
 
   const handlePrevClick = () => {
     if (currentPage > 1) {
-      setCurrentPage(currentPage - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   };
 
   const handleNextClick = () => {
     if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1);
+      setCurrentPage((prev) => prev + 1);
     }
   };
 
   const applyFilter = (sapSuccess) => {
-    // Actualizar la página actual a la primera página al aplicar el filtro
+    setActiveFilter(sapSuccess);
     setCurrentPage(1);
-    // Hacer la solicitud a la API con los parámetros de filtro
-    if(sapSuccess === "none" || sapSuccess === "all") {
-      fetchPallets(`&workstation=MXSG002`);
-    } else {
-      fetchPallets(`&workstation=MXSG002&sap_success=${sapSuccess}`);
-    }
   };
-  const orders = [
-    {
-      id: "0",
-      name: "102343261",
-      email: "515380138",
-      location: "UM2U3115U",
-      orders: "363",
-      lastOrder: "351",
-      spent: "2023-06-14",
-      refunds: "-",
-      fav: true,
-    },
-    {
-      id: "1",
-      name: "102349877",
-      email: "513301867..ZP",
-      location: "EM3Y60HLP",
-      orders: "500",
-      lastOrder: "0",
-      spent: "2023-06-07",
-      refunds: "4",
-      fav: false,
-    },
-    {
-      id: "2",
-      name: "102355400",
-      email: "113341219",
-      location: "---",
-      orders: "44200",
-      lastOrder: "7688",
-      spent: "2023-06-20",
-      refunds: "1",
-      fav: true,
-    },
-  ];
-
-  const [selectAll, setSelectAll] = useState(false);
-  const [isCheck, setIsCheck] = useState([]);
-
-  const dispatch = useDispatch();
-  const openOrdersList = useSelector(selectOpenOrdersList);
-  const [list, setList] = useState(useSelector(selectOpenOrdersList));
-
-  const palletSelected = useSelector(selectPallet);
-
-  const componentsList = useSelector(selectComponents);
-
-  const logs = useSelector(selectLogs);
-
-  useEffect(() => {
-    setList(componentsList);
-  }, []);
-
-  useEffect(() => {
-    setList(openOrdersList);
-  }, [openOrdersList]);
-
-  useEffect(() => {
-    dispatch(getLogs());
-
-    setPallets(logs);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <div className="bg-whiterounded-sm relative w-full">
