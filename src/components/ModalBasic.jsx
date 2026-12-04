@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Transition from '../utils/Transition';
 
 function ModalBasic({
@@ -13,25 +14,27 @@ function ModalBasic({
 
   // close on click outside
   useEffect(() => {
+    if (!modalOpen) return;
     const clickHandler = ({ target }) => {
-      if (!modalOpen || modalContent.current.contains(target)) return
+      if (!modalContent.current || modalContent.current.contains(target)) return;
       setModalOpen(false);
     };
     document.addEventListener('click', clickHandler);
     return () => document.removeEventListener('click', clickHandler);
-  });
+  }, [modalOpen, setModalOpen]);
 
   // close if the esc key is pressed
   useEffect(() => {
+    if (!modalOpen) return;
     const keyHandler = ({ keyCode }) => {
-      if (!modalOpen || keyCode !== 27) return;
+      if (keyCode !== 27) return;
       setModalOpen(false);
     };
     document.addEventListener('keydown', keyHandler);
     return () => document.removeEventListener('keydown', keyHandler);
-  });
+  }, [modalOpen, setModalOpen]);
 
-  return (
+  return createPortal(
     <>
       {/* Modal backdrop */}
       <Transition
@@ -75,7 +78,8 @@ function ModalBasic({
           {children}     
         </div>        
       </Transition>
-    </>
+    </>,
+    document.body
   );
 }
 

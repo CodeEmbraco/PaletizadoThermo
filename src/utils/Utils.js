@@ -1,8 +1,10 @@
 import resolveConfig from 'tailwindcss/resolveConfig';
+import tailwindConfigObject from '../css/tailwind.config.js';
+
+const resolvedTailwindConfig = resolveConfig(tailwindConfigObject);
 
 export const tailwindConfig = () => {
-  // Tailwind config
-  return resolveConfig('./src/css/tailwind.config.js')
+  return resolvedTailwindConfig;
 }
 
 export const hexToRGB = (h) => {

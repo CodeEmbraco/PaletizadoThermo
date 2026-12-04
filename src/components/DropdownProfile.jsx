@@ -17,28 +17,29 @@ function DropdownProfile({ align }) {
   const dropdown = useRef(null);
 
   useEffect(() => {
+    if (!dropdownOpen) return;
     const clickHandler = ({ target }) => {
       if (!dropdown.current) return;
       if (
-        !dropdownOpen ||
         dropdown.current.contains(target) ||
-        trigger.current.contains(target)
+        trigger.current?.contains(target)
       )
         return;
       setDropdownOpen(false);
     };
     document.addEventListener("click", clickHandler);
     return () => document.removeEventListener("click", clickHandler);
-  });
+  }, [dropdownOpen]);
 
   useEffect(() => {
+    if (!dropdownOpen) return;
     const keyHandler = ({ keyCode }) => {
-      if (!dropdownOpen || keyCode !== 27) return;
+      if (keyCode !== 27) return;
       setDropdownOpen(false);
     };
     document.addEventListener("keydown", keyHandler);
     return () => document.removeEventListener("keydown", keyHandler);
-  });
+  }, [dropdownOpen]);
 
   return (
     <>

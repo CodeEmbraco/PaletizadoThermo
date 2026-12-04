@@ -36,6 +36,7 @@ function Header({
   setBasicModalOpen,
 }) {
   const dispatch = useDispatch();
+  const location = useLocation();
   const rol = sessionStorage.getItem("rol");
   const openOrdersList = useSelector(selectOpenOrdersList);
   const ordersLoading = useSelector(selectLoading);
@@ -165,30 +166,30 @@ function Header({
                   <Grid8 className="bg-black mr-2" color="#ffff" size={24} />{" "}
                   Paletización
                 </Link>
-                <button onClick={handleClick} disabled={awaitingReactivation}>
-                  <a
-                    href="#"
-                    className={`flex items-center bg-black hover:text-hoverTextSidebar transition duration-500 easy-in-out text-white font-semibold lg:mr-7 ${
-                      openOrdersList.length === 0 || awaitingReactivation
-                        ? "pointer-events-none opacity-50 cursor-not-allowed"
-                        : ""
-                    }`}
-                  >
-                    <Notepad2
-                      className="bg-black mr-2"
-                      color="#ffff"
-                      size={24}
-                    />
-                    Órdenes
-                    {awaitingReactivation && (
-                      <svg
-                        className="animate-spin bg-transparent w-4 h-4 fill-current shrink-0 ml-2 text-white"
-                        viewBox="0 0 16 16"
-                      >
-                        <path d="M8 16a7.928 7.928 0 01-3.428-.77l.857-1.807A6.006 6.006 0 0014 8c0-3.309-2.691-6-6-6a6.006 6.006 0 00-5.422 8.572l-1.806.859A7.929 7.929 0 010 8c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8z" />
-                      </svg>
-                    )}
-                  </a>
+                <button
+                  type="button"
+                  onClick={handleClick}
+                  disabled={openOrdersList.length === 0 || awaitingReactivation}
+                  className={`flex items-center bg-black hover:text-hoverTextSidebar transition duration-500 easy-in-out text-white font-semibold lg:mr-7 ${
+                    openOrdersList.length === 0 || awaitingReactivation
+                      ? "pointer-events-none opacity-50 cursor-not-allowed"
+                      : ""
+                  }`}
+                >
+                  <Notepad2
+                    className="bg-black mr-2"
+                    color="#ffff"
+                    size={24}
+                  />
+                  Órdenes
+                  {awaitingReactivation && (
+                    <svg
+                      className="animate-spin bg-transparent w-4 h-4 fill-current shrink-0 ml-2 text-white"
+                      viewBox="0 0 16 16"
+                    >
+                      <path d="M8 16a7.928 7.928 0 01-3.428-.77l.857-1.807A6.006 6.006 0 0014 8c0-3.309-2.691-6-6-6a6.006 6.006 0 00-5.422 8.572l-1.806.859A7.929 7.929 0 010 8c0-4.411 3.589-8 8-8s8 3.589 8 8-3.589 8-8 8z" />
+                    </svg>
+                  )}
                 </button>
                 <button
                   type="button"

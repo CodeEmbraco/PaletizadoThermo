@@ -1,4 +1,4 @@
-//const plugin = require('tailwindcss/plugin');
+import colors from 'tailwindcss/colors';
 
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
@@ -9,7 +9,10 @@ export default {
         secondary: 'rgba(0,155,74,0.10)',
         third: '#839DE2',
         hover: '#009B4A',
-        gray: 'rgb(156 163 175)',
+        gray: {
+          ...colors.gray,
+          DEFAULT: 'rgb(156 163 175)',
+        },
         textSidebar: 'rgba(35, 31, 32, 0.45)',
         hoverTextSidebar: '#15B053',
         textHover: '#009B4A',
