@@ -23,8 +23,8 @@ import {
 } from "../store/slice/reportsSlice";
 
 // Contraseña de administrador requerida para reactivar la consulta a SAP
-// tras un cierre de mes (misma que el candado de Reprocesar en Logs).
-const MONTH_END_PASSWORD = "Nidec2026";
+// tras un cierre de mes (configurada vía variable de entorno VITE_MONTH_END_PASSWORD).
+const MONTH_END_PASSWORD = import.meta.env.VITE_MONTH_END_PASSWORD || "";
 
 function Header({
   sidebarOpen,
@@ -108,6 +108,12 @@ function Header({
   };
 
   const handleValidateMonthEndPassword = () => {
+    if (!MONTH_END_PASSWORD) {
+      toast.error(
+        "Contraseña de Cierre de Mes no configurada (VITE_MONTH_END_PASSWORD)."
+      );
+      return;
+    }
     if (monthEndPasswordInput !== MONTH_END_PASSWORD) {
       setMonthEndPasswordError(true);
       return;
