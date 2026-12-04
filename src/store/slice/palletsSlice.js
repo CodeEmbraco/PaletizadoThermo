@@ -330,7 +330,11 @@ export const unmountComponentAPI =
       )
       .then((response) => {
         if (response.status === 204) {
-          notifyProductUnmounted(component.compUnitSerial);
+          notifyProductUnmounted(
+            component.condUnitSerial ||
+              component.condenser_unit_serial ||
+              component.compUnitSerial
+          );
           // La solicitud DELETE se completó con éxito (código de estado 204)
           // Actualiza la lista de componentes
           dispatch(getAllComponents(palletIdentifier));
