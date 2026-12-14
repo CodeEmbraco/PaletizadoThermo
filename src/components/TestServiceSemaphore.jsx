@@ -2,6 +2,7 @@ const TEST_SERVICE_LABELS = [
   { key: "testResult", label: "PLIS-RESULT" },
   { key: "daqsys", label: "DAQSYS" },
   { key: "ecmfan", label: "ECMFAN (Torque)" },
+  { key: "thermoCamera", label: "Cámaras CDU TFS" },
 ];
 
 function TestServiceSemaphore({ serviceStatuses }) {
@@ -15,13 +16,13 @@ function TestServiceSemaphore({ serviceStatuses }) {
         const dotColor = isUnknown
           ? "bg-gray-300"
           : isOk
-          ? "bg-green-500"
-          : "bg-red-500";
+            ? "bg-green-500"
+            : "bg-red-500";
         const textColor = isUnknown
           ? "text-gray-500"
           : isOk
-          ? "text-green-700"
-          : "text-red-600";
+            ? "text-green-700"
+            : "text-red-600";
         return (
           <span
             key={key}

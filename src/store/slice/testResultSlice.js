@@ -4,13 +4,14 @@ import { testResultsApi } from '../../config/api';
 import { notifyError } from '../../partials/paletization/Toasts';
 
 const initialState = {
-    globalStatus : '',
-    testResults : [],
+    globalStatus: '',
+    testResults: [],
     notFound: { code: null, msg: "", state: false },
     serviceStatuses: {
-      testResult: null,
-      daqsys: null,
-      ecmfan: null,
+        testResult: null,
+        daqsys: null,
+        ecmfan: null,
+        thermoCamera: null,
     }
 }
 
@@ -21,22 +22,22 @@ const testResultsSlice = createSlice({
     },
     reducers: {
         setTestResults: (state, action) => {
-          console.log("Setting test results")
-          state.testResults = action.payload;
+            console.log("Setting test results")
+            state.testResults = action.payload;
         },
         setGlobalStatus: (state, action) => {
             state.globalStatus = action.payload;
-          },
+        },
         setServiceStatuses: (state, action) => {
             state.serviceStatuses = action.payload;
-          },
+        },
         setServiceStatus: (state, action) => {
             state.serviceStatuses[action.payload.key] = action.payload.status;
-          },
+        },
         setNotFound: (state, action) => {
             state.notFound = action.payload;
-          }
-      },
+        }
+    },
 });
 
 export const {
@@ -45,7 +46,7 @@ export const {
     setServiceStatuses,
     setServiceStatus,
     setNotFound,
-  } = testResultsSlice.actions;
+} = testResultsSlice.actions;
 
 
 export const selectTestResults = (state) => state.testResults.testResults;
@@ -79,7 +80,7 @@ export const getTestResults = (barcode) => async (dispatch) => {
             call(`/test-result-daqsys?barcode=${barcode}`),
         ]);
 
-         // Validaciones
+        // Validaciones
         if (!data1?.results || data1.results.length === 0) {
             notifyError("Falta la prueba del servicio PLIS-RESULT");
             const status = defineGlobalStatus(0, data2?.global_status ?? 0);
@@ -111,7 +112,7 @@ export const getTestResults = (barcode) => async (dispatch) => {
         endpointsCodes(error, dispatch, setNotFound);
         return 0;
     }
-  };
+};
 
 // Prueba de torque ECMFAN del FAN, componente aparte del condensador
 // (su serial sale de la genealogía del QR, no del escaneo inicial).
@@ -133,4 +134,25 @@ export const getFanTorqueResult = (fanBarcode) => async (dispatch) => {
         dispatch(setServiceStatus({ key: "ecmfan", status: 0 }))
         return 0;
     }
-  };
+};
+
+// Prueba de cámaras de Thermo Fisher para la unidad CDU.
+// Se consulta justo antes de montar usando el código completo PN+SN escaneado.
+export const getCameraThermoResult = (serial) => async (dispatch) => {
+    try {
+        const data = await call(`/test-result-camera?serial=${serial}`);
+
+        if (!data?.results || data.results.length === 0) {
+            dispatch(setServiceStatus({ key: "thermoCamera", status: 0 }))
+            return 0;
+        }
+
+        const status = data.global_status === 1 ? 1 : 0;
+        dispatch(setServiceStatus({ key: "thermoCamera", status }));
+        return status;
+    } catch (error) {
+        console.error("Error consultando prueba de camaras de thermofisher:", error);
+        dispatch(setServiceStatus({ key: "thermoCamera", status: 0 }));
+        return 0;
+    }
+};

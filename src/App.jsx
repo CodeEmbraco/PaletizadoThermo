@@ -7,8 +7,9 @@ import './charts/ChartjsConfig';
 
 import PalatizationDashboard from "./pages/PaletizationDashboard";
 import LabelPrinting from "./partials/genealogy/LabelPrinting";
-import { Toaster } from "react-hot-toast";
+import { Toaster, ToastBar } from "react-hot-toast";
 import LogsPage from "./pages/LogsPage";
+import DevModePanel from "./dev/DevModePanel";
 
 function App() {
   const location = useLocation();
@@ -37,9 +38,9 @@ function App() {
         toastOptions={{
           // Define default options
           style: {
-           
+
           },
-          
+
           duration: 2000,
 
           // Default options for specific types
@@ -49,12 +50,10 @@ function App() {
         }}
       >
         {(t) => (
-          <ToastBar
-           
-            toast={t}
-          ></ToastBar>
+          <ToastBar toast={t} />
         )}
       </Toaster>
+      <DevModePanel />
     </>
   );
 }

@@ -1,3 +1,4 @@
+@use "sass:meta";
 @import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
@@ -5,17 +6,17 @@
 @tailwind utilities;
 
 // Additional styles
-@import 'additional-styles/utility-patterns.scss';
+@include meta.load-css('additional-styles/utility-patterns.scss');
 // @import 'additional-styles/range-slider.scss';
 // @import 'additional-styles/toggle-switch.scss';
 // @import 'additional-styles/flatpickr.scss';
-@import 'additional-styles/theme.scss';
+@include meta.load-css('additional-styles/theme.scss');
 
 @layer base {
   * {
     font-family: 'Work Sans', sans-serif;
     letter-spacing: -0.05em;
-   /*  background-color: white; */
+    /*  background-color: white; */
   }
 
   .layout-height {
@@ -63,16 +64,18 @@
 
   ::selection {
     color: black;
-    background: #009b4b4b;;
+    background: #009b4b4b;
+    ;
   }
 
   input:-webkit-autofill,
-  input:-webkit-autofill:hover, 
-  input:-webkit-autofill:focus, 
-  input:-webkit-autofill:active{
-      -webkit-box-shadow: 0 0 0 30px white inset !important;
-      -webkit-text-fill-color: black !important;
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px white inset !important;
+    -webkit-text-fill-color: black !important;
   }
+
   /*Change text in autofill textbox*/
 
 }

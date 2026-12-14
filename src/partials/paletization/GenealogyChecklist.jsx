@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { TickCircle, CloseCircle, InfoCircle } from "iconsax-react";
-import Tooltip from "react-simple-tooltip";
+import { Tooltip } from "react-tooltip";
 import { selectQrGenealogy } from "../../store/slice/orderSelectedSlice";
 
-// Líneas de la genealogía que no son componentes (orden y mediciones del captube).
+// Líneas de la genealogía que se conservan en el QR pero no se validan en el checklist
+// (orden, mediciones del captube y subcomponente ExpansionHub).
 const EXCLUDED_PREFIXES = [
   "Order:",
   "Captube Back Pressure:",
   "Captube Flow:",
   "Captube Length:",
+  "ExpansionHub PN:",
+  "ExpansionHub SN:",
 ];
 
 // Regla de longitud de la etiqueta productivo por componente. La mayoría
@@ -221,7 +224,17 @@ export default function GenealogyChecklist({ onComplete }) {
     if (items.length === 0) return;
     if (onComplete) {
       const fanItem = items.find((item) => item.name === "Fan");
-      onComplete({ allOk: nokCount === 0, nokCount, fanSerial: fanItem?.sn || null });
+      const cduItem = items.find((item) => item.name === "CDUAssembly");
+      const thermoSerial =
+        cduItem?.pn && cduItem?.sn
+          ? `${stripPlaceholderSuffix(cduItem.pn)}${cduItem.sn}`
+          : null;
+      onComplete({
+        allOk: nokCount === 0,
+        nokCount,
+        fanSerial: fanItem?.sn || null,
+        thermoSerial,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrGenealogy]);
@@ -326,43 +339,37 @@ export default function GenealogyChecklist({ onComplete }) {
                           {category.members.join(", ")}
                         </td>
                         <td className="py-1.5 whitespace-nowrap text-right">
-                          <Tooltip
-                            content={category.reason}
-                            placement="left"
-                            background="#111827"
-                            border="#111827"
-                            padding={8}
-                            radius={4}
+                          <span
+                            data-tooltip-id="genealogy-tooltip"
+                            data-tooltip-content={category.reason}
+                            data-tooltip-place="left"
+                            className={
+                              "inline-flex items-center gap-1 font-semibold cursor-help " +
+                              (category.ok
+                                ? "text-green-700"
+                                : "text-red-600")
+                            }
                           >
-                            <span
-                              className={
-                                "inline-flex items-center gap-1 font-semibold cursor-help " +
-                                (category.ok
-                                  ? "text-green-700"
-                                  : "text-red-600")
-                              }
-                            >
-                              {category.ok ? (
-                                <>
-                                  <TickCircle
-                                    size={16}
-                                    variant="Bold"
-                                    color="#15B053"
-                                  />
-                                  OK
-                                </>
-                              ) : (
-                                <>
-                                  <CloseCircle
-                                    size={16}
-                                    variant="Bold"
-                                    color="#ef4444"
-                                  />
-                                  ERROR
-                                </>
-                              )}
-                            </span>
-                          </Tooltip>
+                            {category.ok ? (
+                              <>
+                                <TickCircle
+                                  size={16}
+                                  variant="Bold"
+                                  color="#15B053"
+                                />
+                                OK
+                              </>
+                            ) : (
+                              <>
+                                <CloseCircle
+                                  size={16}
+                                  variant="Bold"
+                                  color="#ef4444"
+                                />
+                                ERROR
+                              </>
+                            )}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -395,20 +402,18 @@ export default function GenealogyChecklist({ onComplete }) {
                       <th className="py-1.5 font-semibold text-right">
                         <span className="inline-flex items-center gap-1">
                           Validación
-                          <Tooltip
-                            content="OK requiere: componente reconocido, con Part Number y Serial Number, y PN+SN con la longitud exacta definida por pieza."
-                            placement="left"
-                            background="#111827"
-                            border="#111827"
-                            padding={8}
-                            radius={4}
+                          <span
+                            data-tooltip-id="genealogy-tooltip"
+                            data-tooltip-content="OK requiere: componente reconocido, con Part Number y Serial Number, y PN+SN con la longitud exacta definida por pieza."
+                            data-tooltip-place="left"
+                            className="inline-flex cursor-help"
                           >
                             <InfoCircle
                               size={14}
                               variant="Bold"
                               color="#94a3b8"
                             />
-                          </Tooltip>
+                          </span>
                         </span>
                       </th>
                     </tr>
@@ -429,41 +434,35 @@ export default function GenealogyChecklist({ onComplete }) {
                           {item.sn}
                         </td>
                         <td className="py-1.5 whitespace-nowrap text-right">
-                          <Tooltip
-                            content={item.reason}
-                            placement="left"
-                            background="#111827"
-                            border="#111827"
-                            padding={8}
-                            radius={4}
+                          <span
+                            data-tooltip-id="genealogy-tooltip"
+                            data-tooltip-content={item.reason}
+                            data-tooltip-place="left"
+                            className={
+                              "inline-flex items-center gap-1 font-semibold cursor-help " +
+                              (item.ok ? "text-green-700" : "text-red-600")
+                            }
                           >
-                            <span
-                              className={
-                                "inline-flex items-center gap-1 font-semibold cursor-help " +
-                                (item.ok ? "text-green-700" : "text-red-600")
-                              }
-                            >
-                              {item.ok ? (
-                                <>
-                                  <TickCircle
-                                    size={16}
-                                    variant="Bold"
-                                    color="#15B053"
-                                  />
-                                  OK
-                                </>
-                              ) : (
-                                <>
-                                  <CloseCircle
-                                    size={16}
-                                    variant="Bold"
-                                    color="#ef4444"
-                                  />
-                                  ERROR
-                                </>
-                              )}
-                            </span>
-                          </Tooltip>
+                            {item.ok ? (
+                              <>
+                                <TickCircle
+                                  size={16}
+                                  variant="Bold"
+                                  color="#15B053"
+                                />
+                                OK
+                              </>
+                            ) : (
+                              <>
+                                <CloseCircle
+                                  size={16}
+                                  variant="Bold"
+                                  color="#ef4444"
+                                />
+                                ERROR
+                              </>
+                            )}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -474,6 +473,16 @@ export default function GenealogyChecklist({ onComplete }) {
           </>
         )}
       </div>
+      <Tooltip
+        id="genealogy-tooltip"
+        style={{
+          backgroundColor: "#111827",
+          borderRadius: "4px",
+          padding: "8px",
+          maxWidth: "300px",
+          zIndex: 50,
+        }}
+      />
     </section>
   );
 }

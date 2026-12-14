@@ -21,10 +21,12 @@ import {
   selectPaletizationReportOpen,
   setPaletizationReportOpen,
 } from "../store/slice/reportsSlice";
+import { isDevModeEnabled } from "../dev/devModeConfig";
 
 // Contraseña de administrador requerida para reactivar la consulta a SAP
 // tras un cierre de mes (configurada vía variable de entorno VITE_MONTH_END_PASSWORD).
-const MONTH_END_PASSWORD = import.meta.env.VITE_MONTH_END_PASSWORD || "";
+const MONTH_END_PASSWORD =
+  import.meta.env.VITE_MONTH_END_PASSWORD || (isDevModeEnabled() ? "dev" : "");
 
 function Header({
   sidebarOpen,

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import Tooltip from "react-simple-tooltip"
+import { Tooltip } from "react-tooltip";
 
 const GridView = ({ rows, columns, elements, iniPainted, counterProduct, data }) => {
   console.log("....... GRID VIEW .......");
@@ -30,9 +30,10 @@ const GridView = ({ rows, columns, elements, iniPainted, counterProduct, data })
       
       {grid.map((row, rowIndex) =>
         row.map((cell, colIndex) => (
-          <Tooltip content={`${iniPainted}`}>
           <div
             key={`${rowIndex}-${colIndex}`}
+            data-tooltip-id="grid-view-tooltip"
+            data-tooltip-content={`${iniPainted}`}
             style={{
               width: "50px",
               height: "50px",
@@ -45,14 +46,11 @@ const GridView = ({ rows, columns, elements, iniPainted, counterProduct, data })
               position: "relative",
             }}
           >
-          
             {cell ? `${rowIndex * columns + colIndex + 1}` : ""}
-
           </div>
-          </Tooltip>
-
         ))
       )}
+      <Tooltip id="grid-view-tooltip" />
     </div>
   );
 };

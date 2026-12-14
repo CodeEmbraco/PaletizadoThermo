@@ -10,10 +10,12 @@ import {
   selectPallet
 } from "../../store/slice/palletsSlice";
 import { WORKSTATION } from "../../config/api";
+import { isDevModeEnabled } from "../../dev/devModeConfig";
 
 // Contraseña de administrador requerida para poder reprocesar un lote desde Logs
 // (configurada vía variable de entorno VITE_REPROCESS_PASSWORD).
-const REPROCESS_PASSWORD = import.meta.env.VITE_REPROCESS_PASSWORD || "";
+const REPROCESS_PASSWORD =
+  import.meta.env.VITE_REPROCESS_PASSWORD || (isDevModeEnabled() ? "dev" : "");
 
 function LogsItem(props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
