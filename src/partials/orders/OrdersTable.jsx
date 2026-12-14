@@ -102,10 +102,10 @@ function OrdersTable({
             {/* Table body */}
             <tbody className="text-sm divide-y divide-slate-200">
               {
-                list.map(order => {
+                list.map((order, index) => {
                   return (
                     <Order
-                      key={order.id}
+                      key={order.aufnr ?? order.id ?? index}
                       id={order.aufnr}
                       aufnr={order.aufnr}
                       arbpl={order.arbpl}

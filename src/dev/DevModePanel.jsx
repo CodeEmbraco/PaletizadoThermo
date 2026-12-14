@@ -153,10 +153,24 @@ export default function DevModePanel() {
         <button
           type="button"
           onClick={() => handleToggleDevMode(true)}
-          className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-amber-300 border border-amber-400/50 shadow-lg hover:bg-slate-700 transition"
-          title="Activar Modo Developer (intercepta todas las APIs productivas)"
+          className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-800/80 text-amber-300 border border-amber-400/40 shadow-md opacity-40 hover:opacity-100 hover:bg-slate-700 transition"
+          aria-label="Activar Modo Developer"
+          title="DEV MODE: OFF — Activar Modo Developer (intercepta todas las APIs productivas)"
         >
-          DEV MODE: OFF — Activar
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="w-4 h-4"
+            aria-hidden="true"
+          >
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
         </button>
       </div>
     );
