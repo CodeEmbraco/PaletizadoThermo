@@ -1,8 +1,13 @@
 import { useRef } from "react";
 import { Add, Barcode } from "iconsax-react";
-import ReactToPrint from "react-to-print";
+import ReactToPrintModule from "react-to-print";
 import BrowserPrintComponent from "../../printerComponent";
 import LabelPrinting from "../genealogy/LabelPrinting";
+
+const ReactToPrint =
+  ReactToPrintModule?.default ||
+  ReactToPrintModule?.ReactToPrint ||
+  ReactToPrintModule;
 
 function PaletizationHeader({
   orderSelected,
