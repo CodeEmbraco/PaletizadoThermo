@@ -104,19 +104,16 @@ export default function PrinterComponent({ barcodeProduct }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1 min-w-[140px]">
-        <label
-          htmlFor="zebra-printer-select"
-          className="text-xs font-medium text-slate-600"
-        >
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-[140px]">
+        <label htmlFor="zebra-printer-select" className="sr-only">
           Impresoras
         </label>
         <select
           id="zebra-printer-select"
           value={selectedPrinterIdx}
           onChange={handleChange}
-          className="w-64 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-black focus:border-primary focus:outline-none"
+          className="w-64 h-12 rounded border border-slate-300 bg-white px-3 text-sm text-black focus:border-primary focus:outline-none"
         >
           <option value="">Selecciona una impresora</option>
           {deviceList.map((device, indx) => (
@@ -126,20 +123,21 @@ export default function PrinterComponent({ barcodeProduct }) {
           ))}
         </select>
       </div>
-      <div>
-        <button
-          type="button"
-          onClick={handlePrintQRThermo}
-          disabled={!printer}
-          className={`w-64 h-12 rounded text-base font-medium text-white flex items-center justify-center transition ${
-            printer
-              ? "bg-primary hover:bg-green-700 cursor-pointer"
-              : "bg-slate-300 text-slate-500 cursor-not-allowed"
-          }`}
-        >
-          Imprimir QR Thermo
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={(e) => {
+          handlePrintQRThermo();
+          e.currentTarget.blur();
+        }}
+        disabled={!printer}
+        className={`w-64 h-12 rounded text-base font-medium text-white flex items-center justify-center transition ${
+          printer
+            ? "bg-primary hover:bg-green-700 cursor-pointer"
+            : "bg-slate-300 text-slate-500 cursor-not-allowed"
+        }`}
+      >
+        Imprimir QR Thermo
+      </button>
     </div>
   );
 }

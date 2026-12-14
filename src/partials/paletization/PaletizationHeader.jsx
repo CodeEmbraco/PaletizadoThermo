@@ -28,12 +28,12 @@ function PaletizationHeader({
   return (
     <header>
       <div className="mt-8">
-        <div className="flex items-center justify-between h-16 -mb-px">
+        <div className="flex flex-wrap items-center justify-between gap-3 min-h-[4rem] py-2">
           <h3 className="text-black text-2xl capitalize font-semibold text-gray-400 tracking-tight">
             Paletización
           </h3>
           {/* Header: Right side */}
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             {Object.keys(orderSelected).length === 0 ? null : (
               <button
                 onClick={(e) => {
