@@ -1,7 +1,9 @@
-import Stepper from "@keyvaluesystems/react-vertical-stepper";
+import StepperModule from "@keyvaluesystems/react-vertical-stepper";
 import ModalBlank from "../../components/ModalBlank";
 import TestServiceSemaphore from "../../components/TestServiceSemaphore";
 import { stepperStylesOverride } from "../../utils/paletizationUtils";
+
+const Stepper = StepperModule?.default || StepperModule;
 
 function TestErrorsModal({
   modalOpen,

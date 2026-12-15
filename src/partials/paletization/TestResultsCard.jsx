@@ -1,6 +1,8 @@
-import Stepper from "@keyvaluesystems/react-vertical-stepper";
+import StepperModule from "@keyvaluesystems/react-vertical-stepper";
 import TestServiceSemaphore from "../../components/TestServiceSemaphore";
 import { stepperStylesOverride } from "../../utils/paletizationUtils";
+
+const Stepper = StepperModule?.default || StepperModule;
 
 function TestResultsCard({ testResultsList, globalStatus, serviceStatuses }) {
   const hasResults = testResultsList && testResultsList.length > 0;
