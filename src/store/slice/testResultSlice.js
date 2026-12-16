@@ -70,46 +70,53 @@ function defineGlobalStatus(...statuses) {
 }
 
 // Pruebas del condensador/CDU escaneado: PLIS-RESULT + DAQSYS.
-// La prueba de torque del FAN (ECMFAN) NO va aquí: el fan es un
-// componente aparte con su propio serial, y se valida justo antes de
-// montar con getFanTorqueResult (ver abajo).
+// Se usa Promise.allSettled para que el fallo de un servicio no impida
+// mostrar el estado real del otro en el semáforo.
 export const getTestResults = (barcode) => async (dispatch) => {
     try {
-        const [data1, data2] = await Promise.all([
+        const [res1, res2] = await Promise.allSettled([
             call(`/test-result?barcode=${barcode}`),
             call(`/test-result-daqsys?barcode=${barcode}`),
         ]);
 
-        // Validaciones
-        if (!data1?.results || data1.results.length === 0) {
+        if (res1.status === "rejected" && res2.status === "rejected") {
+            endpointsCodes(res1.reason, dispatch, setNotFound);
+            dispatch(setTestResults([]));
+            dispatch(setServiceStatus({ key: "testResult", status: 0 }));
+            dispatch(setServiceStatus({ key: "daqsys", status: 0 }));
+            dispatch(setGlobalStatus(0));
+            return 0;
+        }
+
+        const data1 = res1.status === "fulfilled" ? res1.value : null;
+        const data2 = res2.status === "fulfilled" ? res2.value : null;
+
+        const hasPlis = Boolean(data1?.results && data1.results.length > 0);
+        const hasDaqsys = Boolean(data2?.results && data2.results.length > 0);
+
+        const plisStatus = hasPlis ? (data1.global_status === 1 ? 1 : 0) : 0;
+        const daqsysStatus = hasDaqsys ? (data2.global_status === 1 ? 1 : 0) : 0;
+
+        if (!hasPlis) {
             notifyError("Falta la prueba del servicio PLIS-RESULT");
-            const status = defineGlobalStatus(0, data2?.global_status ?? 0);
-            dispatch(setTestResults([...(data1?.results || []), ...(data2?.results || [])]))
-            dispatch(setGlobalStatus(status))
-            dispatch(setServiceStatus({ key: "testResult", status: 0 }))
-            dispatch(setServiceStatus({ key: "daqsys", status: data2?.global_status ?? 0 }))
-            return status;
         }
-
-        if (!data2?.results || data2.results.length === 0) {
+        if (!hasDaqsys) {
             notifyError("Falta la prueba del servicio DAQSYS");
-            const status = defineGlobalStatus(data1.global_status, 0);
-            dispatch(setTestResults([...data1.results, ...(data2?.results || [])]))
-            dispatch(setGlobalStatus(status))
-            dispatch(setServiceStatus({ key: "testResult", status: data1.global_status }))
-            dispatch(setServiceStatus({ key: "daqsys", status: 0 }))
-            return status;
         }
-        console.log({ data1, data2 })
 
-        const status = defineGlobalStatus(data1.global_status, data2.global_status);
-        dispatch(setTestResults([...data1.results, ...data2.results]))
-        dispatch(setGlobalStatus(status))
-        dispatch(setServiceStatus({ key: "testResult", status: data1.global_status }))
-        dispatch(setServiceStatus({ key: "daqsys", status: data2.global_status }))
+        console.log({ data1, data2 });
+
+        const status = defineGlobalStatus(plisStatus, daqsysStatus);
+        dispatch(setTestResults([...(data1?.results || []), ...(data2?.results || [])]));
+        dispatch(setGlobalStatus(status));
+        dispatch(setServiceStatus({ key: "testResult", status: plisStatus }));
+        dispatch(setServiceStatus({ key: "daqsys", status: daqsysStatus }));
         return status;
     } catch (error) {
         endpointsCodes(error, dispatch, setNotFound);
+        dispatch(setServiceStatus({ key: "testResult", status: 0 }));
+        dispatch(setServiceStatus({ key: "daqsys", status: 0 }));
+        dispatch(setGlobalStatus(0));
         return 0;
     }
 };

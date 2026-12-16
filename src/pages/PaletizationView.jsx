@@ -45,7 +45,6 @@ function PaletizationView() {
     palletProductValidated,
     handleNew,
     handleNotify,
-    handleInspectionComplete,
     modals,
   } = usePaletizationFlow({ isEditingPalletAmount });
 
@@ -133,7 +132,7 @@ function PaletizationView() {
 
           <div className="sm:flex sm:space-x-4 mt-4">
             <EventLogCard paletizationLog={paletizationLog} />
-            <GenealogyChecklist onComplete={handleInspectionComplete} />
+            <GenealogyChecklist />
           </div>
 
         </div>

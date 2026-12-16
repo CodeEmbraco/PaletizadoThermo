@@ -36,9 +36,11 @@ import {
   selectServiceStatuses,
   selectTestResults,
   setGlobalStatus,
+  setServiceStatus,
   setServiceStatuses,
   setTestResults,
 } from "../store/slice/testResultSlice";
+import { validateQrGenealogy } from "../partials/paletization/GenealogyChecklist";
 import { selectPaletizationReportOpen } from "../store/slice/reportsSlice";
 import {
   notifyError,
@@ -140,16 +142,16 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
   const { qrValidationModal, setQrValidationModal, handleValidateQrLabel } =
     useQrLabelValidation({ onLog: logEvent });
 
-  // Montaje pendiente de validación: se llena al validar el escaneo
-  // y solo se ejecuta cuando la validación automática de genealogía da todo OK.
-  const pendingMountRef = useRef(null);
+  // Identificador incremental de escaneo para ignorar respuestas obsoletas
+  // si el operador reinicia o cambia de pallet mientras hay consultas en vuelo.
+  const scanRunIdRef = useRef(0);
 
   // Seriales ya enviados a montar cuya fila todavía no llega en componentsList.
   const inFlightSerialsRef = useRef(new Set());
 
   const { mountingSerialRef, takeMountLock, releaseMountLock } = useMountLock({
     onTimeout: (serial) => {
-      pendingMountRef.current = null;
+      scanRunIdRef.current += 1;
       notifyError(
         "El componente " +
           serial +
@@ -165,6 +167,7 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
   // Reinicio compartido entre el montaje de la vista y el botón "NUEVO".
   const resetProcessState = useCallback(
     (logMessage) => {
+      scanRunIdRef.current += 1;
       setBarcodePallet("Escanea pallet");
       setBarcodeProduct("Escanea producto");
       dispatch(setGlobalStatus(""));
@@ -175,7 +178,6 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
       dispatch(setPallet({}));
       dispatch(setDifferentOrderSelected(null));
       dispatch(setQrGenealogy([]));
-      pendingMountRef.current = null;
       inFlightSerialsRef.current.clear();
       releaseMountLock();
       setDuplicateOpen(false);
@@ -285,7 +287,7 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
 
     // Límite de cantidad de pallet (incluye piezas en vuelo y en validación).
     const enVuelo =
-      inFlightSerialsRef.current.size + (pendingMountRef.current ? 1 : 0);
+      inFlightSerialsRef.current.size + (mountingSerialRef.current ? 1 : 0);
     const totalComprometido = componentsList.length + enVuelo;
     const numericPalletAmount = Number(palletamount);
     if (numericPalletAmount > 0 && totalComprometido >= numericPalletAmount) {
@@ -304,10 +306,8 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
     const normalizedScan = normalizeSerial(upperCode);
 
     // Candado: un solo componente en proceso a la vez.
-    if (mountingSerialRef.current || pendingMountRef.current) {
-      const enProceso =
-        mountingSerialRef.current ||
-        normalizeSerial(pendingMountRef.current?.data?.condenser);
+    if (mountingSerialRef.current) {
+      const enProceso = mountingSerialRef.current;
       if (enProceso === normalizedScan) {
         setDuplicateInfo({
           scannedSerial: upperCode,
@@ -350,16 +350,91 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
       return;
     }
 
+    const runId = ++scanRunIdRef.current;
     takeMountLock(normalizedScan);
     notifyProductScanned(upperCode);
     setBarcodeProduct(upperCode);
+    // Limpiar resultados y semáforos de la pieza anterior antes de consultar.
+    dispatch(setGlobalStatus(""));
+    dispatch(setTestResults([]));
+    dispatch(setServiceStatuses(INITIAL_SERVICE_STATUSES));
+    dispatch(setQrGenealogy([]));
     logEvent("Producto escaneado: " + upperCode);
-    logEvent("Consultando resultados de prueba de producto: " + upperCode);
+    logEvent("Consultando resultados de prueba y genealogía de producto: " + upperCode);
 
-    const testStatus = await Promise.resolve(dispatch(getTestResults(upperCode)));
+    // Fase 1 en paralelo: PLIS-RESULT + DAQSYS, Cámara Thermo CDU y genealogía QR.
+    const [baseTestsStatus, thermoCameraStatus, qrLines] = await Promise.all([
+      Promise.resolve(dispatch(getTestResults(upperCode))),
+      Promise.resolve(dispatch(getCameraThermoResult(upperCode))),
+      Promise.resolve(dispatch(getQRThermo(upperCode))),
+    ]);
 
-    if (testStatus !== 1) {
+    if (scanRunIdRef.current !== runId) {
+      return;
+    }
+
+    const genealogy = validateQrGenealogy(qrLines);
+
+    // Fase 2: Torque ECMFAN del fan (siempre se consulta si hay serial de fan
+    // para que el semáforo refleje el estado real de las 4 pruebas).
+    let fanTorqueStatus = 0;
+    if (genealogy.fanSerial) {
+      fanTorqueStatus = await Promise.resolve(
+        dispatch(getFanTorqueResult(genealogy.fanSerial))
+      );
+    } else {
+      dispatch(setServiceStatus({ key: "ecmfan", status: 0 }));
+    }
+
+    if (scanRunIdRef.current !== runId) {
+      return;
+    }
+
+    const allTestsOk =
+      baseTestsStatus === 1 &&
+      thermoCameraStatus === 1 &&
+      fanTorqueStatus === 1;
+    dispatch(setGlobalStatus(allTestsOk ? 1 : 0));
+
+    // Si alguna prueba falló, ya quedaron pintados los 4 semáforos y la genealogía,
+    // pero se bloquea el montaje.
+    if (!allTestsOk) {
       releaseMountLock();
+      if (baseTestsStatus !== 1) {
+        logEvent(
+          "Componente RECHAZADO: prueba PLIS-RESULT o DAQSYS no aprobada: " +
+            upperCode
+        );
+      }
+      if (!genealogy.fanSerial) {
+        notifyError(
+          "No se encontró el serial del fan en la genealogía: la pieza no se puede montar"
+        );
+        logEvent(
+          "Componente RECHAZADO: falta serial de Fan en la genealogía: " +
+            upperCode
+        );
+      } else if (fanTorqueStatus !== 1) {
+        notifyError(
+          "Prueba de torque ECMFAN del fan (" +
+            genealogy.fanSerial +
+            ") no aprobada: la pieza no se puede montar"
+        );
+        logEvent(
+          "Componente RECHAZADO: torque de fan (" +
+            genealogy.fanSerial +
+            ") no aprobado: " +
+            upperCode
+        );
+      }
+      if (thermoCameraStatus !== 1) {
+        notifyError(
+          `Error al montar: Prueba de Cámaras de la unidad CDU TFS con serial ${upperCode} no aprobada`
+        );
+        logEvent(
+          `Componente RECHAZADO: Unidad CDU TFS con serial ${upperCode} no aprobada:\n${upperCode}`
+        );
+      }
       return;
     }
 
@@ -390,6 +465,41 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
       return;
     }
 
+    if (!genealogy.allOk) {
+      releaseMountLock();
+      notifyError(
+        "Validación de genealogía con errores: la pieza no se puede montar"
+      );
+      logEvent(
+        "Componente RECHAZADO en validación de genealogía (" +
+          genealogy.nokCount +
+          " con ERROR): " +
+          upperCode
+      );
+      return;
+    }
+
+    const yaMontado =
+      inFlightSerialsRef.current.has(normalizedScan) ||
+      componentsList.some(
+        (component) =>
+          normalizeSerial(component?.condenser_unit_serial) === normalizedScan
+      );
+    if (yaMontado) {
+      releaseMountLock();
+      setDuplicateInfo({
+        scannedSerial: upperCode,
+        position: 0,
+        reason: "El componente escaneado ya quedó registrado en este pallet.",
+      });
+      setDuplicateOpen(true);
+      logEvent(
+        "Montaje ABORTADO — el serial ya estaba montado al momento de enviar: " +
+          upperCode
+      );
+      return;
+    }
+
     const compressorMaterial = orderSelected?.components?.[0]?.matnr || "-";
     const data = {
       palette: palletSelected.identifier,
@@ -399,13 +509,27 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
       condenserMaterial,
     };
 
-    pendingMountRef.current = { data, condenserMaterial };
-    dispatch(getQRThermo(upperCode));
+    inFlightSerialsRef.current.add(normalizedScan);
+    releaseMountLock();
     logEvent(
-      "Componente validado: " +
-        upperCode +
-        ". Esperando validación automática de genealogía para montar."
+      "Pruebas y validación de genealogía completas (todo OK). Montando componente: " +
+        upperCode
     );
+
+    const mountResult = await Promise.resolve(dispatch(mountComponent(data)));
+    dispatch(getMetadataFromOrder(condenserMaterial));
+
+    if (!mountResult?.mounted) {
+      if (!mountResult?.duplicate) {
+        inFlightSerialsRef.current.delete(normalizedScan);
+      }
+      logEvent(
+        "Montaje NO confirmado por el servidor (" +
+          (mountResult?.duplicate ? "duplicado" : "error") +
+          "): " +
+          upperCode
+      );
+    }
   };
 
   // ── Flujo de escaneo de nuevo pallet (scan corto) ──
@@ -509,138 +633,6 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
     },
   });
 
-  // Se dispara automáticamente en cuanto la genealogía escaneada se valida contra las reglas.
-  const handleInspectionComplete = async ({
-    allOk,
-    nokCount,
-    fanSerial,
-    thermoSerial,
-  }) => {
-    // Reclamo atómico antes de cualquier await.
-    const pending = pendingMountRef.current;
-    pendingMountRef.current = null;
-
-    if (!allOk) {
-      releaseMountLock();
-      notifyError(
-        "Validación de genealogía con errores: la pieza no se puede montar"
-      );
-      logEvent(
-        "Componente RECHAZADO en validación de genealogía (" +
-          nokCount +
-          " con ERROR)" +
-          (pending ? ": " + pending.data.condenser : "")
-      );
-      return;
-    }
-    if (!pending) {
-      return;
-    }
-
-    if (!fanSerial) {
-      releaseMountLock();
-      notifyError(
-        "No se encontró el serial del fan en la genealogía: la pieza no se puede montar"
-      );
-      logEvent(
-        "Componente RECHAZADO: falta serial de Fan en la genealogía: " +
-          pending.data.condenser
-      );
-      return;
-    }
-
-    const fanTorqueStatus = await Promise.resolve(
-      dispatch(getFanTorqueResult(fanSerial))
-    );
-    if (fanTorqueStatus !== 1) {
-      releaseMountLock();
-      notifyError(
-        "Prueba de torque ECMFAN del fan (" +
-          fanSerial +
-          ") no aprobada: la pieza no se puede montar"
-      );
-      logEvent(
-        "Componente RECHAZADO: torque de fan (" +
-          fanSerial +
-          ") no aprobado: " +
-          pending.data.condenser
-      );
-      return;
-    }
-
-    const cameraSerial = pending.data.condenser || thermoSerial;
-    if (!cameraSerial) {
-      releaseMountLock();
-      notifyError(
-        "No se encontró el serial de la unidad CDU: la pieza no se puede montar"
-      );
-      logEvent(
-        "Componente RECHAZADO: falta serial de unidad CDU para prueba de cámaras"
-      );
-      return;
-    }
-
-    const thermoCameraStatus = await Promise.resolve(
-      dispatch(getCameraThermoResult(cameraSerial))
-    );
-    if (thermoCameraStatus !== 1) {
-      releaseMountLock();
-      notifyError(
-        `Error al montar: Prueba de Cámaras de la unidad CDU TFS con serial ${cameraSerial} no aprobada`
-      );
-      logEvent(
-        `Componente RECHAZADO: Unidad CDU TFS con serial ${cameraSerial} no aprobada:\n${pending.data.condenser}`
-      );
-      return;
-    }
-
-    const serialToMount = normalizeSerial(pending.data.condenser);
-    const yaMontado =
-      inFlightSerialsRef.current.has(serialToMount) ||
-      componentsList.some(
-        (component) =>
-          normalizeSerial(component?.condenser_unit_serial) === serialToMount
-      );
-    if (yaMontado) {
-      releaseMountLock();
-      setDuplicateInfo({
-        scannedSerial: pending.data.condenser,
-        position: 0,
-        reason: "El componente escaneado ya quedó registrado en este pallet.",
-      });
-      setDuplicateOpen(true);
-      logEvent(
-        "Montaje ABORTADO — el serial ya estaba montado al momento de enviar: " +
-          pending.data.condenser
-      );
-      return;
-    }
-
-    inFlightSerialsRef.current.add(serialToMount);
-    releaseMountLock();
-    logEvent(
-      "Validación de genealogía completa (todo OK). Montando componente: " +
-        pending.data.condenser
-    );
-
-    const mountResult = await Promise.resolve(
-      dispatch(mountComponent(pending.data))
-    );
-    dispatch(getMetadataFromOrder(pending.condenserMaterial));
-
-    if (!mountResult?.mounted) {
-      if (!mountResult?.duplicate) {
-        inFlightSerialsRef.current.delete(serialToMount);
-      }
-      logEvent(
-        "Montaje NO confirmado por el servidor (" +
-          (mountResult?.duplicate ? "duplicado" : "error") +
-          "): " +
-          pending.data.condenser
-      );
-    }
-  };
-
   const handleNotify = async () => {
     setHasProcessed(true);
     const result = await dispatch(
@@ -676,7 +668,6 @@ export function usePaletizationFlow({ isEditingPalletAmount = false } = {}) {
     // Acciones
     handleNew,
     handleNotify,
-    handleInspectionComplete,
     // Estado y handlers de modales
     modals: {
       mismatch: {

@@ -130,7 +130,7 @@ export const getPalletSeriesFromSAP =
     }
   };
 
-export const getQRThermo = (serialNo) => (dispatch) => {
+export const getQRThermo = (serialNo) => async (dispatch) => {
   // 515380100826DHFI9 
   // Tomamos solo los últimos 8 caracteres
   const data = {
@@ -138,33 +138,36 @@ export const getQRThermo = (serialNo) => (dispatch) => {
   };
   console.log("HDR Estoy en getQRThermo");
   dispatch(setQrGenealogy([]));
-  qrThermoApi
-    .post("/paletization/thermo/get_qr/", data)
-    .then((response) => {
-      if (response.status === 200) {
-        console.log("QR Thermo obtenido con exito:", response.data);
+  try {
+    const response = await qrThermoApi.post("/paletization/thermo/get_qr/", data);
+    if (response.status === 200) {
+      console.log("QR Thermo obtenido con exito:", response.data);
 
-        if (Array.isArray(response.data)) {
-          dispatch(setQrGenealogy(response.data));
-        }
-
-        const orderLine = Array.isArray(response.data)
-          ? response.data.find((item) =>
-              typeof item === "string" && item.startsWith("Order:"),
-            )
-          : null;
-
-        if (orderLine) {
-          const orderValue = orderLine.split(":")[1]?.trim() || null;
-          if (orderValue) {
-            dispatch(setDifferentOrderSelected(orderValue));
-          }
-        }
-      } else {
-        console.log("QR thermo no obtenido", response.data);
+      const lines = Array.isArray(response.data) ? response.data : [];
+      if (lines.length > 0) {
+        dispatch(setQrGenealogy(lines));
       }
-    })
-    .catch((error) => endpointsCodes(error, dispatch, setNotFound));
+
+      const orderLine = lines.find(
+        (item) => typeof item === "string" && item.startsWith("Order:"),
+      );
+
+      if (orderLine) {
+        const orderValue = orderLine.split(":")[1]?.trim() || null;
+        if (orderValue) {
+          dispatch(setDifferentOrderSelected(orderValue));
+        }
+      }
+
+      return lines;
+    }
+
+    console.log("QR thermo no obtenido", response.data);
+    return [];
+  } catch (error) {
+    endpointsCodes(error, dispatch, setNotFound);
+    return [];
+  }
 };
 
 export default orderSelectedSlice.reducer;

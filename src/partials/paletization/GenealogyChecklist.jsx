@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSelector } from "react-redux";
 import { TickCircle, CloseCircle, InfoCircle } from "iconsax-react";
 import { Tooltip } from "react-tooltip";
@@ -196,10 +196,7 @@ const TABS = [
   { key: "genealogy", label: "Validación de genealogía" },
 ];
 
-export default function GenealogyChecklist({ onComplete }) {
-  const qrGenealogy = useSelector(selectQrGenealogy);
-  const [activeTab, setActiveTab] = useState("components");
-
+export function validateQrGenealogy(qrGenealogy) {
   const items = buildGroups(
     (Array.isArray(qrGenealogy) ? qrGenealogy : [])
       .filter((line) => typeof line === "string")
@@ -215,29 +212,41 @@ export default function GenealogyChecklist({ onComplete }) {
   );
   const categoryNokCount = categoryResults.filter((c) => !c.ok).length;
   const systemOk = categoryNokCount === 0;
-
   const nokCount = componentNokCount + categoryNokCount;
 
-  // Valida automáticamente en cuanto llega una nueva genealogía: no requiere
-  // ninguna acción del operador.
-  useEffect(() => {
-    if (items.length === 0) return;
-    if (onComplete) {
-      const fanItem = items.find((item) => item.name === "Fan");
-      const cduItem = items.find((item) => item.name === "CDUAssembly");
-      const thermoSerial =
-        cduItem?.pn && cduItem?.sn
-          ? `${stripPlaceholderSuffix(cduItem.pn)}${cduItem.sn}`
-          : null;
-      onComplete({
-        allOk: nokCount === 0,
-        nokCount,
-        fanSerial: fanItem?.sn || null,
-        thermoSerial,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qrGenealogy]);
+  const fanItem = items.find((item) => item.name === "Fan");
+  const cduItem = items.find((item) => item.name === "CDUAssembly");
+  const thermoSerial =
+    cduItem?.pn && cduItem?.sn
+      ? `${stripPlaceholderSuffix(cduItem.pn)}${cduItem.sn}`
+      : null;
+
+  return {
+    items,
+    categoryResults,
+    totalDetected,
+    componentNokCount,
+    categoryNokCount,
+    systemOk,
+    nokCount,
+    allOk: items.length > 0 && nokCount === 0,
+    fanSerial: fanItem?.sn || null,
+    thermoSerial,
+  };
+}
+
+export default function GenealogyChecklist() {
+  const qrGenealogy = useSelector(selectQrGenealogy);
+  const [activeTab, setActiveTab] = useState("components");
+
+  const {
+    items,
+    categoryResults,
+    totalDetected,
+    componentNokCount,
+    systemOk,
+    nokCount,
+  } = validateQrGenealogy(qrGenealogy);
 
   const tabHasError = { components: !systemOk, genealogy: componentNokCount > 0 };
 
